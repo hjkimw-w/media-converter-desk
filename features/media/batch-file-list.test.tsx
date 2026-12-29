@@ -1154,10 +1154,31 @@ describe("BatchFileList - 하위 폴더 소제목", () => {
       createItem("d", "d.png", 0, false, "dev/dev2/dev3/dev4/dev5/d.png"),
     ]);
 
-    expect(screen.getByRole("group", { name: "dev/dev2" })).toHaveClass("sm:ml-4");
-    expect(screen.getByRole("group", { name: "dev/dev2/dev3" })).toHaveClass("sm:ml-8");
-    expect(screen.getByRole("group", { name: "dev/dev2/dev3/dev4" })).toHaveClass("sm:ml-12");
-    expect(screen.getByRole("group", { name: "dev/dev2/dev3/dev4/dev5" })).toHaveClass("sm:ml-12");
+    expect(screen.getByRole("group", { name: "dev/dev2" }).style.getPropertyValue("--depth")).toBe("1");
+    expect(screen.getByRole("group", { name: "dev/dev2/dev3" }).style.getPropertyValue("--depth")).toBe("2");
+    expect(screen.getByRole("group", { name: "dev/dev2/dev3/dev4" }).style.getPropertyValue("--depth")).toBe("3");
+    expect(screen.getByRole("group", { name: "dev/dev2/dev3/dev4/dev5" }).style.getPropertyValue("--depth")).toBe("3");
+  });
+
+  it("최상위 폴더가 여러 개면 폴더마다 다른 색을 입혀야 한다", () => {
+    renderList([
+      createItem("a", "a.png", 0, false, "Trip/a.png"),
+      createItem("b", "b.png", 0, false, "Work/b.png"),
+      createItem("c", "c.png"),
+    ]);
+    const hueOf = (key: string) => screen.getByTestId(`media-group-${key}`).style.getPropertyValue("--tint-hue");
+
+    expect(hueOf("Trip")).not.toBe("");
+    expect(hueOf("Work")).not.toBe("");
+    expect(hueOf("Trip")).not.toBe(hueOf("Work"));
+    // 폴더가 아닌 개별 파일 묶음은 색을 입히지 않습니다.
+    expect(hueOf("__loose_media__")).toBe("");
+  });
+
+  it("최상위 폴더가 하나면 구분할 대상이 없으므로 색을 입히지 않아야 한다", () => {
+    renderList(nestedItems);
+
+    expect(screen.getByTestId("media-group-Trip").style.getPropertyValue("--tint-hue")).toBe("");
   });
 
   it("소제목을 접으면 그 하위 폴더의 파일만 숨겨야 한다", () => {
