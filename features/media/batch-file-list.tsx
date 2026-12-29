@@ -252,7 +252,7 @@ export function BatchFileList({
           aria-live="polite"
           className="shrink-0 text-sm font-medium text-muted-foreground [@container_(max-width:290px)]:sr-only"
         >
-          {selectedVisibleCount}개 선택
+          <span className="font-semibold text-ink">{selectedVisibleCount}</span>개 선택
         </p>
         {/* 목록이 좁으면 아이콘을, 더 좁으면 실행 바에도 있는 선택 개수를 빼서 세 버튼이 한 줄에 들어오게 합니다. */}
         <div className="ml-auto flex items-center justify-end sm:gap-1 [@container_(max-width:380px)]:[&_svg]:hidden">

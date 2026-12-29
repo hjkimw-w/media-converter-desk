@@ -276,9 +276,11 @@ export const SelectAllIcon: IconComponent = (props) => (
   </Icon>
 );
 
+/** 빈 상자는 '아직 선택 안 됨'으로, 빼기 표시는 '일부만 선택됨'으로 읽혀 X로 선택을 푼다는 뜻을 전합니다. */
 export const SelectNoneIcon: IconComponent = (props) => (
   <Icon {...props}>
-    <rect height="15.5" rx="4.5" width="15.5" x="4.25" y="4.25" />
+    <rect height="18" rx="5.5" width="18" x="3" y="3" {...TINT} />
+    <path d="m8.6 8.6 6.8 6.8m0-6.8-6.8 6.8" />
   </Icon>
 );
 

@@ -30,6 +30,11 @@ vi.mock("@/lib/image/process-image", () => ({
   }),
 }));
 
+/** 숫자만 따로 강조해 문구가 두 요소로 나뉘므로 문단 전체의 글자로 찾습니다. */
+function getSelectedCount(text: string) {
+  return screen.getByText((_, element) => element?.tagName === "P" && element.textContent === text);
+}
+
 describe("MediaWorkspace", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -90,13 +95,13 @@ describe("MediaWorkspace", () => {
     expect(screen.getByTestId("metric-total")).toHaveTextContent("3");
     expect(screen.getByTestId("metric-images")).toHaveTextContent("2");
     expect(screen.getByTestId("metric-videos")).toHaveTextContent("1");
-    expect(screen.getByText("0개 선택")).toBeInTheDocument();
+    expect(getSelectedCount("0개 선택")).toBeInTheDocument();
     expect(screen.getByTestId("metric-converted")).toHaveTextContent("1");
     expect(screen.getByTestId("metric-input-total-size")).toHaveTextContent("7.0 KB");
     expect(screen.getByTestId("metric-output-total-size")).toHaveTextContent("512 B");
 
     fireEvent.click(screen.getByLabelText("image-a.png 선택"));
-    expect(screen.getByText("1개 선택")).toBeInTheDocument();
+    expect(getSelectedCount("1개 선택")).toBeInTheDocument();
   });
 
   it("keeps settings in an animated collapsible drawer", () => {
