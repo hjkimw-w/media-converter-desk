@@ -12,7 +12,7 @@ import type { ProcessResult, VideoMetadata, VideoProcessOptions } from "@/types/
  * 이 앱의 번들 환경에서는 pthread 기동 시 "function signature mismatch"로 죽습니다
  * (umd/esm 빌드 모두 재현). 원인 규명 전까지 안정적인 단일스레드를 유지합니다.
  */
-const FFMPEG_CORE_VERSION = "0.12.10";
+const FFMPEG_CORE_VERSION = "0.13.0";
 
 const MIME_BY_FORMAT = {
   mp4: "video/mp4",
@@ -66,7 +66,8 @@ export async function processVideoInBrowser(
   }
 
   const data = await ffmpeg.readFile(outputName);
-  const bytes = data instanceof Uint8Array ? data : new TextEncoder().encode(data);
+  // 단일스레드 코어는 SharedArrayBuffer를 쓰지 않으므로 Blob에 그대로 담을 수 있습니다.
+  const bytes = data instanceof Uint8Array ? (data as Uint8Array<ArrayBuffer>) : new TextEncoder().encode(data);
   const encoded = new Blob([bytes], { type: MIME_BY_FORMAT[options.outputFormat] });
 
   const useOriginal = shouldKeepOriginal({

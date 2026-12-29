@@ -8,8 +8,6 @@ const config: Config = {
     "./hooks/**/*.{ts,tsx}",
     "./lib/**/*.{ts,tsx}",
   ],
-  // 터치 화면에서는 손을 뗀 뒤에도 호버 색이 남아, 호버가 되는 기기에만 적용합니다.
-  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       colors: {
@@ -88,12 +86,14 @@ const config: Config = {
         rise: { from: { opacity: "0", transform: "translateY(12px)" } },
         sheet: { from: { transform: "translateY(100%)" } },
         pop: { from: { opacity: "0", transform: "scale(0.6)" }, "60%": { transform: "scale(1.12)" } },
+        shimmer: { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(100%)" } },
       },
       animation: {
         fade: "fade 200ms ease-out",
         rise: "rise 240ms cubic-bezier(0.22, 1, 0.36, 1)",
         sheet: "sheet 300ms cubic-bezier(0.22, 1, 0.36, 1)",
         pop: "pop 300ms cubic-bezier(0.22, 1, 0.36, 1)",
+        shimmer: "shimmer 1.6s ease-in-out infinite",
       },
     },
   },

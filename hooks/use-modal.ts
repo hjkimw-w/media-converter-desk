@@ -8,9 +8,9 @@ const openModals: symbol[] = [];
 
 type UseModalOptions = {
   isOpen: boolean;
-  containerRef: RefObject<HTMLElement>;
+  containerRef: RefObject<HTMLElement | null>;
   /** 열릴 때 포커스를 받을 요소. 없으면 첫 번째 조작 요소입니다. */
-  initialFocusRef?: RefObject<HTMLElement>;
+  initialFocusRef?: RefObject<HTMLElement | null>;
   onClose: () => void;
 };
 

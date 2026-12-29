@@ -1,24 +1,33 @@
 export type Theme = "dark" | "light";
 
 export const THEME_STORAGE_KEY = "media-convert-board:theme";
+export const SYSTEM_LIGHT_QUERY = "(prefers-color-scheme: light)";
 
-/** 다크가 기본값입니다. 저장된 값이 없거나 알 수 없으면 다크로 둡니다. */
-export function normalizeTheme(value: string | null | undefined): Theme {
-  return value === "light" ? "light" : "dark";
+/** 직접 고른 테마가 있으면 그것을, 없으면 시스템 값을 씁니다. */
+export function resolveTheme(storedTheme: Theme | undefined, isSystemLight: boolean): Theme {
+  return storedTheme ?? (isSystemLight ? "light" : "dark");
 }
 
-export function readStoredTheme(storage: Pick<Storage, "getItem">): Theme {
+/** 직접 고른 테마. 고른 적이 없으면 `undefined`이고, 이때는 시스템 값을 따릅니다. */
+export function readStoredTheme(storage: Pick<Storage, "getItem">): Theme | undefined {
   try {
-    return normalizeTheme(storage.getItem(THEME_STORAGE_KEY));
+    const value = storage.getItem(THEME_STORAGE_KEY);
+
+    return value === "light" || value === "dark" ? value : undefined;
   } catch {
-    // ignore: 프라이빗 모드 등에서 storage 접근이 막혀도 기본 테마로 동작해야 합니다.
-    return "dark";
+    // ignore: 프라이빗 모드 등에서 storage 접근이 막혀도 시스템 값으로 동작해야 합니다.
+    return undefined;
   }
 }
 
-export function writeStoredTheme(storage: Pick<Storage, "setItem">, theme: Theme): void {
+/** `undefined`를 넘기면 고른 값을 지워 다시 시스템 값을 따르게 합니다. */
+export function writeStoredTheme(storage: Pick<Storage, "setItem" | "removeItem">, theme: Theme | undefined): void {
   try {
-    storage.setItem(THEME_STORAGE_KEY, theme);
+    if (theme) {
+      storage.setItem(THEME_STORAGE_KEY, theme);
+    } else {
+      storage.removeItem(THEME_STORAGE_KEY);
+    }
   } catch {
     // ignore: 저장 실패는 테마 적용 자체를 막지 않습니다.
   }
@@ -31,3 +40,9 @@ export function writeStoredTheme(storage: Pick<Storage, "setItem">, theme: Theme
 export function applyTheme(root: { classList: Pick<DOMTokenList, "toggle"> }, theme: Theme): void {
   root.classList.toggle("light", theme === "light");
 }
+
+/**
+ * 첫 화면을 그리기 전에 `<head>`에서 바로 실행하는 코드입니다. 번들보다 먼저 돌아야 해서
+ * 위 함수를 부르지 못하고 `resolveTheme`과 같은 판단을 문자열로 한 번 더 적습니다.
+ */
+export const THEME_INIT_SCRIPT = `(function(){var t;try{t=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)})}catch(e){}if(t==="light"||(t!=="dark"&&window.matchMedia&&matchMedia(${JSON.stringify(SYSTEM_LIGHT_QUERY)}).matches))document.documentElement.classList.add("light")})()`;

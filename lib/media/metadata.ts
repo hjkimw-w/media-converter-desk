@@ -1,7 +1,12 @@
-import type { ImageMetadata, VideoMetadata } from "@/types/media";
+import type { ImageMetadata, UploadedMedia, VideoMetadata } from "@/types/media";
 import { getExtension } from "@/lib/validation/media-validation";
 
-export async function extractImageMetadata(file: File, objectUrl: string): Promise<ImageMetadata> {
+/** 이미지나 영상의 해상도·길이 같은 정보를 읽습니다. 열 수 없는 파일이면 실패합니다. */
+export function extractMediaMetadata({ file, objectUrl, type }: Pick<UploadedMedia, "file" | "objectUrl" | "type">) {
+  return type === "image" ? extractImageMetadata(file, objectUrl) : extractVideoMetadata(file, objectUrl);
+}
+
+async function extractImageMetadata(file: File, objectUrl: string): Promise<ImageMetadata> {
   const image = await loadImage(objectUrl);
 
   return {
@@ -12,7 +17,7 @@ export async function extractImageMetadata(file: File, objectUrl: string): Promi
   };
 }
 
-export async function extractVideoMetadata(file: File, objectUrl: string): Promise<VideoMetadata> {
+async function extractVideoMetadata(file: File, objectUrl: string): Promise<VideoMetadata> {
   const video = document.createElement("video");
 
   video.preload = "metadata";

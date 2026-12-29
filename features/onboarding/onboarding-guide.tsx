@@ -99,7 +99,7 @@ export function OnboardingGuide({ open, onClose, className }: OnboardingGuidePro
         aria-labelledby={titleId}
         aria-modal="true"
         className={cn(
-          "relative flex outline-none max-h-[92dvh] w-full animate-sheet flex-col rounded-t-lg bg-card shadow-floating md:max-h-[88dvh] md:max-w-xl md:animate-rise md:rounded-lg",
+          "relative flex outline-hidden max-h-[92dvh] w-full animate-sheet flex-col rounded-t-lg bg-card shadow-floating md:max-h-[88dvh] md:max-w-xl md:animate-rise md:rounded-lg",
           className,
         )}
         ref={dialogRef}
