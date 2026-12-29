@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { PreviewPanel } from "./preview-panel";
 import type { UploadedMedia } from "@/types/media";
@@ -7,8 +7,9 @@ describe("PreviewPanel", () => {
   it("renders before and after metadata below the preview panes", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    expect(screen.getByText("Before metadata")).toBeInTheDocument();
-    expect(screen.getByText("After metadata")).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "원본과 결과 파일 정보" });
+
+    expect(within(table).getByRole("row", { name: "해상도 640 x 480 320 x 240" })).toBeInTheDocument();
     expect(screen.getByText("640 x 480")).toBeInTheDocument();
     expect(screen.getByText("320 x 240")).toBeInTheDocument();
     expect(screen.getByText("sample-320x240.webp")).toBeInTheDocument();
@@ -26,44 +27,44 @@ describe("PreviewPanel", () => {
   it("supports zooming the preview media and returning to fit", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    const zoomInput = screen.getByLabelText("Zoom percent");
+    const zoomInput = screen.getByLabelText("확대 비율");
 
     expect(zoomInput).toHaveValue("100");
 
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "확대" }));
     expect(zoomInput).toHaveValue("110");
     expect(screen.getAllByAltText("sample.png")[0]).toHaveStyle({ width: "110%", height: "110%" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    fireEvent.click(screen.getByRole("button", { name: "축소" }));
     expect(zoomInput).toHaveValue("100");
 
-    fireEvent.click(screen.getByRole("button", { name: "Fit preview" }));
+    fireEvent.click(screen.getByRole("button", { name: "화면에 맞추기" }));
     expect(zoomInput).toHaveValue("100");
   });
 
   it("큰 조정 버튼은 100%p씩 움직여야 한다", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    const zoomInput = screen.getByLabelText("Zoom percent");
+    const zoomInput = screen.getByLabelText("확대 비율");
 
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in by 100 percent" }));
+    fireEvent.click(screen.getByRole("button", { name: "100% 확대" }));
     expect(zoomInput).toHaveValue("200");
 
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in by 100 percent" }));
+    fireEvent.click(screen.getByRole("button", { name: "100% 확대" }));
     expect(zoomInput).toHaveValue("300");
 
-    fireEvent.click(screen.getByRole("button", { name: "Zoom out by 100 percent" }));
+    fireEvent.click(screen.getByRole("button", { name: "100% 축소" }));
     expect(zoomInput).toHaveValue("200");
 
     // 미세 조정(10%p)보다 크게 움직여야 한다.
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "확대" }));
     expect(zoomInput).toHaveValue("210");
   });
 
   it("확대율을 직접 입력하면 미리보기에 반영해야 한다", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    const zoomInput = screen.getByLabelText("Zoom percent");
+    const zoomInput = screen.getByLabelText("확대 비율");
 
     fireEvent.change(zoomInput, { target: { value: "325" } });
     fireEvent.blur(zoomInput);
@@ -75,7 +76,7 @@ describe("PreviewPanel", () => {
   it("허용 범위를 벗어난 입력은 잘라내야 한다", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    const zoomInput = screen.getByLabelText("Zoom percent");
+    const zoomInput = screen.getByLabelText("확대 비율");
 
     fireEvent.change(zoomInput, { target: { value: "9999" } });
     fireEvent.blur(zoomInput);
@@ -89,9 +90,9 @@ describe("PreviewPanel", () => {
   it("입력을 비우고 포커스를 잃으면 직전 배율을 유지해야 한다", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    const zoomInput = screen.getByLabelText("Zoom percent");
+    const zoomInput = screen.getByLabelText("확대 비율");
 
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "확대" }));
     fireEvent.change(zoomInput, { target: { value: "" } });
     fireEvent.blur(zoomInput);
 
@@ -101,13 +102,13 @@ describe("PreviewPanel", () => {
   it("allows preview zooming up to 1000 percent", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    const zoomIn = screen.getByRole("button", { name: "Zoom in" });
+    const zoomIn = screen.getByRole("button", { name: "확대" });
 
     for (let index = 0; index < 90; index += 1) {
       fireEvent.click(zoomIn);
     }
 
-    expect(screen.getByLabelText("Zoom percent")).toHaveValue("1000");
+    expect(screen.getByLabelText("확대 비율")).toHaveValue("1000");
     expect(zoomIn).toBeDisabled();
     expect(screen.getAllByAltText("sample.png")[0]).toHaveStyle({ width: "1000%", height: "1000%" });
   });
@@ -115,7 +116,7 @@ describe("PreviewPanel", () => {
   it("pans zoomed preview media with pointer drag on both axes", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "확대" }));
     const frame = screen.getAllByTestId("media-preview-frame")[0];
 
     Object.defineProperty(frame, "scrollLeft", { configurable: true, value: 80, writable: true });
@@ -133,7 +134,7 @@ describe("PreviewPanel", () => {
   it("syncs original and result preview pan positions while zoomed", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "확대" }));
     const [originalFrame, resultFrame] = screen.getAllByTestId("media-preview-frame");
 
     setScrollState(originalFrame, {
@@ -180,7 +181,7 @@ describe("PreviewPanel", () => {
     setScrollState(resultFrame, frameSize);
 
     // 100% → 200%. 중앙(내용 좌표 200·100)이 두 배가 되므로 그만큼 스크롤이 밀려야 한다.
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in by 100 percent" }));
+    fireEvent.click(screen.getByRole("button", { name: "100% 확대" }));
 
     expect(originalFrame.scrollLeft).toBe(200);
     expect(originalFrame.scrollTop).toBe(100);
@@ -202,61 +203,32 @@ describe("PreviewPanel", () => {
       scrollWidth: 400,
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in by 100 percent" }));
-    fireEvent.click(screen.getByRole("button", { name: "Zoom out by 100 percent" }));
+    fireEvent.click(screen.getByRole("button", { name: "100% 확대" }));
+    fireEvent.click(screen.getByRole("button", { name: "100% 축소" }));
 
     expect(originalFrame.scrollLeft).toBe(0);
     expect(originalFrame.scrollTop).toBe(0);
   });
 
-  it("keeps the empty preview canvas compact and internally scrollable on compact viewports", () => {
+  it("파일이 없으면 무엇을 해야 하는지 안내해야 한다", () => {
     render(<PreviewPanel />);
 
-    expect(screen.getByTestId("empty-preview-panel")).toHaveClass(
-      "h-[min(58svh,520px)]",
-      "overflow-y-auto",
-      "p-4",
-      "xl:h-auto",
-      "xl:flex-1",
-    );
+    expect(screen.getByTestId("empty-preview-panel")).toHaveTextContent("파일을 추가하면 원본과 결과를 나란히 비교합니다.");
   });
 
-  it("데스크탑에서는 빈 상태 안내 문장을 한 줄로 둬야 한다", () => {
-    render(<PreviewPanel />);
+  it("변환 중에는 결과 자리에 진행률을 보여야 한다", () => {
+    const item = { ...createConvertedImage(), status: "processing" as const, progress: 42, result: undefined };
+    render(<PreviewPanel item={item} />);
 
-    expect(
-      screen.getByText("이미지 또는 짧은 영상을 추가하면 원본과 변환 결과를 같은 캔버스에서 비교합니다."),
-    ).toHaveClass("xl:whitespace-nowrap");
+    expect(within(screen.getByTestId("preview-pane-result")).getByText("42%")).toBeInTheDocument();
   });
 
-  it("keeps uploaded preview content compact with scrollable media frames on compact viewports", () => {
+  it("데스크톱에서는 원본과 결과를 나란히 두고 좁은 화면에서는 위아래로 쌓아야 한다", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    expect(screen.getByTestId("preview-panel")).toHaveClass(
-      "h-[min(54svh,520px)]",
-      "min-h-[320px]",
-      "overflow-hidden",
-    );
-    expect(screen.getByTestId("preview-pane-original")).toHaveClass(
-      "h-[360px]",
-      "overflow-hidden",
-      "shrink-0",
-      "xl:h-auto",
-    );
-    expect(screen.getByTestId("preview-pane-result")).toHaveClass(
-      "h-[360px]",
-      "overflow-hidden",
-      "shrink-0",
-      "xl:h-auto",
-    );
-    expect(screen.getByTestId("preview-pane-body-original")).toHaveClass("overflow-y-auto", "min-h-0");
-    expect(screen.getByTestId("preview-pane-body-result")).toHaveClass("overflow-y-auto", "min-h-0");
-    expect(screen.getAllByTestId("media-preview-frame")[0]).toHaveClass(
-      "h-[220px]",
-      "shrink-0",
-      "overflow-auto",
-      "xl:flex-1",
-    );
+    expect(screen.getByTestId("preview-panes")).toHaveClass("grid", "xl:grid-cols-2");
+    expect(screen.getByTestId("preview-panes")).not.toHaveClass("grid-cols-2");
+    screen.getAllByTestId("media-preview-frame").forEach((frame) => expect(frame).toHaveClass("overflow-auto"));
   });
 });
 
@@ -340,7 +312,7 @@ describe("PreviewPanel - 키보드 배율 단축키", () => {
   it("-, + 키를 누르면 배율이 10%p씩 움직여야 한다", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    const zoomInput = screen.getByLabelText("Zoom percent");
+    const zoomInput = screen.getByLabelText("확대 비율");
 
     fireEvent.keyDown(window, { key: "+" });
     expect(zoomInput).toHaveValue("110");
@@ -353,7 +325,7 @@ describe("PreviewPanel - 키보드 배율 단축키", () => {
   it("한글 입력 상태처럼 key 값이 달라도 키 위치로 동작해야 한다", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    const zoomInput = screen.getByLabelText("Zoom percent");
+    const zoomInput = screen.getByLabelText("확대 비율");
 
     // 입력기가 켜져 있으면 key로 "+" 대신 "Process"가 오기도 합니다.
     fireEvent.keyDown(window, { code: "Equal", key: "Process" });
@@ -369,7 +341,7 @@ describe("PreviewPanel - 키보드 배율 단축키", () => {
   it("Shift와 함께 누르면 100%p씩 움직여야 한다", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    const zoomInput = screen.getByLabelText("Zoom percent");
+    const zoomInput = screen.getByLabelText("확대 비율");
 
     fireEvent.keyDown(window, { code: "Equal", key: "+", shiftKey: true });
     expect(zoomInput).toHaveValue("200");
@@ -385,7 +357,7 @@ describe("PreviewPanel - 키보드 배율 단축키", () => {
   it("Shift 조정도 허용 범위를 넘지 않아야 한다", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    const zoomInput = screen.getByLabelText("Zoom percent");
+    const zoomInput = screen.getByLabelText("확대 비율");
 
     fireEvent.keyDown(window, { code: "Minus", key: "_", shiftKey: true });
 
@@ -406,7 +378,7 @@ describe("PreviewPanel - 키보드 배율 단축키", () => {
   it("배율 입력 칸에서 누른 -, + 는 배율을 바꾸지 않아야 한다", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    const zoomInput = screen.getByLabelText("Zoom percent");
+    const zoomInput = screen.getByLabelText("확대 비율");
 
     fireEvent.keyDown(zoomInput, { code: "Equal", key: "+" });
 
@@ -416,7 +388,7 @@ describe("PreviewPanel - 키보드 배율 단축키", () => {
   it("Ctrl·⌘ 조합은 브라우저 확대라 가로채지 않아야 한다", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
 
-    const zoomInput = screen.getByLabelText("Zoom percent");
+    const zoomInput = screen.getByLabelText("확대 비율");
 
     fireEvent.keyDown(window, { code: "Equal", ctrlKey: true, key: "+" });
     fireEvent.keyDown(window, { code: "Minus", key: "-", metaKey: true });
@@ -429,7 +401,7 @@ describe("PreviewPanel - 키보드 배율 단축키", () => {
 
     fireEvent.keyDown(window, { key: "+" });
 
-    expect(screen.queryByLabelText("Zoom percent")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("확대 비율")).not.toBeInTheDocument();
   });
 });
 

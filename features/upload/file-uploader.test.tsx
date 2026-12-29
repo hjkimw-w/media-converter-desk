@@ -8,11 +8,11 @@ describe("FileUploader", () => {
     const onFilesSelected = vi.fn();
     render(<FileUploader onFilesSelected={onFilesSelected} />);
 
-    const input = screen.getByLabelText("Upload image or video files");
+    const input = screen.getByLabelText("파일 추가");
     const image = new File(["x"], "sample.png", { type: "image/png" });
     fireEvent.change(input, { target: { files: [image] } });
 
-    expect(screen.getByText("Drop files or folders here")).toBeInTheDocument();
+    expect(screen.getByText("변환할 파일을 추가하세요")).toBeInTheDocument();
     expect(screen.queryByText("JPG PNG WEBP")).not.toBeInTheDocument();
     expect(screen.queryByText("MP4 WEBM")).not.toBeInTheDocument();
     expect(screen.queryByText("AVIF later")).not.toBeInTheDocument();
@@ -22,7 +22,7 @@ describe("FileUploader", () => {
   it("디렉터리 선택기를 못 쓰는 브라우저에서는 폴더 input으로 돌아가야 한다", () => {
     render(<FileUploader onFilesSelected={vi.fn()} />);
 
-    const folderInput = screen.getByLabelText("Upload a folder");
+    const folderInput = screen.getByLabelText("폴더 추가");
 
     expect(folderInput).toHaveAttribute("webkitdirectory");
     expect(folderInput).toHaveAttribute("directory");
@@ -32,7 +32,7 @@ describe("FileUploader", () => {
     const onFilesSelected = vi.fn();
     render(<FileUploader onFilesSelected={onFilesSelected} />);
 
-    const folderInput = screen.getByLabelText("Upload a folder");
+    const folderInput = screen.getByLabelText("폴더 추가");
     const image = createFolderFile("photo.png", "Trip/photo.png");
     const dsStore = createFolderFile(".DS_Store", "Trip/.DS_Store");
     const thumbsDb = createFolderFile("Thumbs.db", "Trip/Thumbs.db");
@@ -51,7 +51,7 @@ describe("FileUploader", () => {
     const onFilesSelected = vi.fn();
     render(<FileUploader onFilesSelected={onFilesSelected} />);
 
-    const folderInput = screen.getByLabelText("Upload a folder");
+    const folderInput = screen.getByLabelText("폴더 추가");
     const first = createFolderFile("a.png", "Trip/a.png");
     const second = createFolderFile("b.png", "Trip/b.png");
 
@@ -83,7 +83,7 @@ describe("FileUploader - 디렉터리 선택기", () => {
 
     render(<FileUploader onFilesSelected={vi.fn()} />);
 
-    const folderControl = screen.getByLabelText("Upload a folder");
+    const folderControl = screen.getByRole("button", { name: "폴더 추가" });
 
     expect(folderControl.tagName).toBe("BUTTON");
     expect(folderControl).not.toHaveAttribute("webkitdirectory");
@@ -102,7 +102,7 @@ describe("FileUploader - 디렉터리 선택기", () => {
     );
 
     render(<FileUploader onFilesSelected={onFilesSelected} />);
-    fireEvent.click(screen.getByLabelText("Upload a folder"));
+    fireEvent.click(screen.getByRole("button", { name: "폴더 추가" }));
 
     await waitFor(() => expect(onFilesSelected).toHaveBeenCalledOnce());
 
@@ -123,7 +123,7 @@ describe("FileUploader - 디렉터리 선택기", () => {
     (window as DirectoryPickerWindow).showDirectoryPicker = showDirectoryPicker;
 
     render(<FileUploader onFilesSelected={onFilesSelected} />);
-    fireEvent.click(screen.getByLabelText("Upload a folder"));
+    fireEvent.click(screen.getByRole("button", { name: "폴더 추가" }));
 
     await waitFor(() => expect(showDirectoryPicker).toHaveBeenCalledOnce());
     expect(onFilesSelected).not.toHaveBeenCalled();
@@ -162,3 +162,37 @@ function createFolderFile(name: string, relativePath: string) {
 
   return file;
 }
+
+describe("FileUploader - 끌어다 놓기와 접힌 모양", () => {
+  const image = new File(["x"], "drop.png", { type: "image/png" });
+  const dataTransfer = { types: ["Files"], items: [], files: [image] };
+
+  it("업로드 상자 밖에 놓아도 파일을 받아야 한다", async () => {
+    const onFilesSelected = vi.fn();
+    render(<FileUploader onFilesSelected={onFilesSelected} />);
+
+    fireEvent.dragOver(document.body, { dataTransfer });
+    expect(screen.getByText("놓으면 파일을 추가합니다")).toBeInTheDocument();
+
+    fireEvent.drop(document.body, { dataTransfer });
+
+    await waitFor(() => expect(onFilesSelected).toHaveBeenCalledWith([image]));
+    expect(screen.queryByText("놓으면 파일을 추가합니다")).not.toBeInTheDocument();
+  });
+
+  it("파일이 아닌 것을 끌 때는 안내를 띄우지 않아야 한다", () => {
+    render(<FileUploader onFilesSelected={vi.fn()} />);
+
+    fireEvent.dragOver(document.body, { dataTransfer: { types: ["text/plain"] } });
+
+    expect(screen.queryByText("놓으면 파일을 추가합니다")).not.toBeInTheDocument();
+  });
+
+  it("목록에 파일이 있으면 안내를 접고 추가 버튼만 남겨야 한다", () => {
+    render(<FileUploader isCompact onFilesSelected={vi.fn()} />);
+
+    expect(screen.queryByText("변환할 파일을 추가하세요")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("파일 추가")).toBeInTheDocument();
+    expect(screen.getByLabelText("폴더 추가")).toBeInTheDocument();
+  });
+});

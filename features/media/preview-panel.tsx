@@ -1,10 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
-import { ArrowRight, ChevronsLeft, ChevronsRight, ImageIcon, Layers, Maximize2, Minus, Plus, VideoIcon } from "lucide-react";
 import type { ApiError, MediaWarning, UploadedMedia } from "@/types/media";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CompareGraphic } from "@/components/ui/graphics";
+import {
+  DoubleChevronLeftIcon,
+  DoubleChevronRightIcon,
+  ErrorCircleIcon,
+  FitScreenIcon,
+  ImageIcon,
+  MinusIcon,
+  PlusIcon,
+  VideoIcon,
+  WarningIcon,
+} from "@/components/ui/icons";
 import { formatBytes, formatPercentChange } from "@/lib/media/format";
 import { buildPreviewMetadata, type PreviewMetadataRow } from "@/lib/media/preview-metadata";
 import {
@@ -16,9 +27,11 @@ import {
   stepZoom,
 } from "@/lib/media/preview-zoom";
 import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 
 type PreviewPanelProps = {
   item?: UploadedMedia;
+  /** 헤더 오른쪽 끝에 놓는 버튼. 모바일 시트의 닫기 버튼에 씁니다. */
   action?: React.ReactNode;
 };
 
@@ -118,26 +131,18 @@ export function PreviewPanel({ item, action }: PreviewPanelProps) {
     return (
       <section
         data-testid="empty-preview-panel"
-        className="relative flex h-[min(58svh,520px)] min-h-[360px] flex-none items-center justify-center overflow-y-auto rounded-md border border-border bg-card p-4 xl:h-auto xl:min-h-0 xl:flex-1 xl:overflow-hidden"
+        className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto rounded-lg bg-card p-6 text-center"
       >
-        {action ? <div className="absolute right-4 top-4 z-10">{action}</div> : null}
-        {/* 데스크탑에서는 폭이 넉넉해 안내 문장을 한 줄로 둡니다. 좁은 화면에서는 max-w-md 안에서 접힙니다. */}
-        <div className="m-auto flex max-w-md flex-col items-center gap-5 py-16 text-center xl:max-w-none">
-          <div className="flex size-14 items-center justify-center rounded-sm border border-border bg-secondary text-primary">
-            <ImageIcon aria-hidden="true" />
-          </div>
-          <div className="flex flex-col gap-1">
-            <h2 className="text-2xl font-semibold leading-8">Queue media to begin</h2>
-            <p className="text-sm leading-6 text-muted-foreground xl:whitespace-nowrap">
-              이미지 또는 짧은 영상을 추가하면 원본과 변환 결과를 같은 캔버스에서 비교합니다.
-            </p>
-          </div>
-        </div>
+        <CompareGraphic className="mb-6" />
+        <h2 className="text-xl font-bold leading-7 text-ink">미리보기</h2>
+        <p className="mt-1 text-[15px] leading-6 text-body">파일을 추가하면 원본과 결과를 나란히 비교합니다.</p>
       </section>
     );
   }
 
   const metadata = buildPreviewMetadata(item);
+  const isBusy = item.status === "pending" || item.status === "processing";
+  const TypeIcon = item.type === "image" ? ImageIcon : VideoIcon;
   const zoomOut = () => setZoom((current) => stepZoom(current, -1));
   const zoomIn = () => setZoom((current) => stepZoom(current, 1));
   const zoomOutFast = () => setZoom((current) => largeStepZoom(current, -1));
@@ -147,73 +152,80 @@ export function PreviewPanel({ item, action }: PreviewPanelProps) {
   return (
     <section
       data-testid="preview-panel"
-      className="flex h-[min(54svh,520px)] min-h-[320px] flex-none flex-col overflow-hidden rounded-md border border-border bg-card xl:h-auto xl:min-h-0 xl:flex-1"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-card max-md:rounded-b-none"
     >
-      <div className="flex shrink-0 flex-col gap-2 border-b border-border p-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-base font-semibold leading-6 text-ink">
-            <Layers aria-hidden="true" className="size-4 shrink-0 text-link" />
-            Preview canvas
-          </h2>
-          <p className="truncate text-sm leading-5 text-muted-foreground">{item.name}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={item.type === "image" ? "success" : "secondary"}>{item.type.toUpperCase()}</Badge>
-          <Badge variant="muted">{item.status}</Badge>
-          <Badge variant="muted">{formatBytes(item.size)}</Badge>
-          {item.result ? <Badge variant="secondary">{formatPercentChange(item.size, item.result.size)}</Badge> : null}
-          <PreviewZoomControls
-            zoom={zoom}
-            onFit={fitPreview}
-            onZoomChange={setZoom}
-            onZoomIn={zoomIn}
-            onZoomInFast={zoomInFast}
-            onZoomOut={zoomOut}
-            onZoomOutFast={zoomOutFast}
-          />
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-3 pt-4 sm:px-5">
+        <div className="flex min-w-0 flex-1 basis-52 items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <h2 className="line-clamp-2 break-all text-lg font-bold leading-6 text-ink" title={item.name}>
+              {item.name}
+            </h2>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+              <span className="inline-flex items-center gap-1">
+                <TypeIcon className="size-4" />
+                {item.type === "image" ? "이미지" : "영상"}
+              </span>
+              <span>{formatBytes(item.size)}</span>
+              {item.result ? (
+                <Badge variant="success">{formatPercentChange(item.size, item.result.size)}</Badge>
+              ) : null}
+            </div>
+          </div>
           {action}
         </div>
+        <PreviewZoomControls
+          zoom={zoom}
+          onFit={fitPreview}
+          onZoomChange={setZoom}
+          onZoomIn={zoomIn}
+          onZoomInFast={zoomInFast}
+          onZoomOut={zoomOut}
+          onZoomOutFast={zoomOutFast}
+        />
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto xl:grid-cols-[minmax(0,1fr)_48px_minmax(0,1fr)] xl:overflow-hidden">
-        <PreviewPane title="Original" description={item.mimeType || "Unknown MIME"}>
-          <MediaPreview item={item} src={item.objectUrl} zoom={zoom} onFrameRef={setOriginalFrame} onPanChange={syncPreviewPan} />
-          <PreviewMetadata title="Before metadata" rows={metadata.before} />
-        </PreviewPane>
-
-        <div className="flex items-center justify-center border-y border-border bg-secondary/50 py-1 xl:border-x xl:border-y-0 xl:px-2 xl:py-0">
-          <div className="flex size-7 items-center justify-center rounded-sm border border-border bg-background text-primary">
-            <ArrowRight aria-hidden="true" />
-          </div>
-        </div>
-
-        <PreviewPane
-          title="Result"
-          description={item.result ? "Converted output" : "Run conversion to preview output"}
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pb-5 sm:px-5">
+        <div
+          data-testid="preview-panes"
+          className="grid shrink-0 gap-4 md:min-h-[440px] md:flex-1 md:auto-rows-fr xl:min-h-[240px] xl:grid-cols-2"
         >
-          {item.result ? (
-            <div key={item.result.objectUrl} className="animate-rise flex min-h-0 flex-1 flex-col gap-3">
-              <MediaPreview
-                item={item}
-                src={item.result.objectUrl}
-                resultMimeType={item.result.mimeType}
-                zoom={zoom}
-                onFrameRef={setResultFrame}
-                onPanChange={syncPreviewPan}
-              />
-              <PreviewMetadata title="After metadata" rows={metadata.after} />
-              <ConversionWarnings warnings={item.result.warnings} />
-            </div>
-          ) : (
-            <>
-              <div className="flex min-h-0 flex-1 items-center justify-center rounded-md border border-dashed hairline-dashed bg-secondary/40 p-4 text-center text-sm text-muted-foreground">
-                변환 결과 대기 중
+          <PreviewPane testId="original" title="원본">
+            <MediaPreview item={item} src={item.objectUrl} zoom={zoom} onFrameRef={setOriginalFrame} onPanChange={syncPreviewPan} />
+          </PreviewPane>
+          <PreviewPane testId="result" title="결과">
+            {item.result ? (
+              <div key={item.result.objectUrl} className="flex min-h-0 flex-1 animate-rise flex-col">
+                <MediaPreview
+                  item={item}
+                  src={item.result.objectUrl}
+                  resultMimeType={item.result.mimeType}
+                  zoom={zoom}
+                  onFrameRef={setResultFrame}
+                  onPanChange={syncPreviewPan}
+                />
               </div>
-              <ConversionError error={item.error} />
-              <PreviewMetadata title="After metadata" rows={metadata.after} />
-            </>
-          )}
-        </PreviewPane>
+            ) : (
+              <div className="flex min-h-[160px] flex-1 flex-col items-center justify-center gap-3 rounded-md bg-secondary p-6 text-center text-[15px] text-muted-foreground">
+                {isBusy ? (
+                  <>
+                    <p className="font-semibold text-ink">
+                      변환하고 있습니다 <span className="text-link">{item.progress}%</span>
+                    </p>
+                    <Progress aria-label="변환 진행률" className="max-w-48" value={item.progress} />
+                  </>
+                ) : (
+                  <>
+                    <TypeIcon className="size-10 text-faint" />
+                    <p>변환하면 결과가 여기에 표시됩니다.</p>
+                  </>
+                )}
+              </div>
+            )}
+          </PreviewPane>
+        </div>
+        <ConversionError error={item.error} />
+        <ConversionWarnings warnings={item.result?.warnings} />
+        <MetadataTable after={metadata.after} before={metadata.before} />
       </div>
     </section>
   );
@@ -252,14 +264,17 @@ function ConversionError({ error }: { error?: ApiError }) {
   }
 
   return (
-    <div className="rounded-sm border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive-deep">
-      <p className="font-medium">{error.message}</p>
-      {error.detail ? (
-        <details className="mt-2">
-          <summary className="cursor-pointer text-muted-foreground">자세히</summary>
-          <p className="font-brand-mono mt-1 break-all text-muted-foreground">{error.detail}</p>
-        </details>
-      ) : null}
+    <div className="flex shrink-0 gap-2 rounded-md bg-destructive-soft p-4 text-sm leading-5 text-destructive-deep" role="alert">
+      <ErrorCircleIcon className="mt-px size-[18px] shrink-0" />
+      <div className="min-w-0">
+        <p className="font-semibold">{error.message}</p>
+        {error.detail ? (
+          <details className="mt-1">
+            <summary className="cursor-pointer py-1">자세히</summary>
+            <p className="break-all">{error.detail}</p>
+          </details>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -271,12 +286,13 @@ function ConversionWarnings({ warnings }: { warnings?: MediaWarning[] }) {
   }
 
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="flex shrink-0 flex-col gap-2">
       {warnings.map((warning) => (
         <li
           key={warning.code}
-          className="rounded-sm border border-border bg-warning-soft px-3 py-2 text-xs text-warning-deep"
+          className="flex gap-2 rounded-md bg-warning-soft p-4 text-sm leading-5 text-warning-deep"
         >
+          <WarningIcon className="mt-px size-[18px] shrink-0" />
           {warning.message}
         </li>
       ))}
@@ -317,38 +333,36 @@ function PreviewZoomControls({
   };
 
   return (
-    <div className="flex h-8 items-center rounded-sm border border-border bg-secondary">
-      <Button aria-label="Fit preview" className="h-7 px-2" size="sm" variant="ghost" onClick={onFit}>
-        <Maximize2 data-icon="inline-start" />
-        Fit
+    <div aria-label="미리보기 확대" className="flex shrink-0 items-center rounded-sm bg-secondary" role="group">
+      <Button aria-label="화면에 맞추기" className={ZOOM_BUTTON_CLASS} size="icon" title="화면에 맞추기" variant="ghost" onClick={onFit}>
+        <FitScreenIcon />
       </Button>
-      <div className="h-5 w-px bg-border" />
       <Button
-        aria-label="Zoom out by 100 percent"
-        className="size-7 px-0"
+        aria-label="100% 축소"
+        className={ZOOM_BUTTON_CLASS}
         disabled={zoom <= MIN_PREVIEW_ZOOM}
         size="icon"
-        title="100% 축소"
+        title="100% 축소 (Shift와 -)"
         variant="ghost"
         onClick={onZoomOutFast}
       >
-        <ChevronsLeft data-icon="inline-start" />
+        <DoubleChevronLeftIcon />
       </Button>
       <Button
-        aria-label="Zoom out"
-        className="size-7 px-0"
+        aria-label="축소"
+        className={ZOOM_BUTTON_CLASS}
         disabled={zoom <= MIN_PREVIEW_ZOOM}
         size="icon"
-        title="한 단계 축소"
+        title="축소 (-)"
         variant="ghost"
         onClick={onZoomOut}
       >
-        <Minus data-icon="inline-start" />
+        <MinusIcon />
       </Button>
-      <div className="flex items-center">
+      <div className="flex items-center pr-2 text-sm font-semibold text-ink">
         <Input
-          aria-label="Zoom percent"
-          className="font-brand-mono h-7 w-14 rounded-sm border-transparent bg-transparent px-1 text-center text-xs leading-5"
+          aria-label="확대 비율"
+          className="h-11 w-11 bg-transparent px-0 text-right text-base font-semibold xl:h-9 xl:w-9 xl:text-sm"
           inputMode="numeric"
           value={draft ?? String(zoom)}
           onBlur={commitDraft}
@@ -360,65 +374,48 @@ function PreviewZoomControls({
             }
 
             if (event.key === "Escape") {
+              // 시트가 함께 닫히지 않도록 입력 취소만 합니다.
+              event.nativeEvent.stopPropagation();
               setDraft(undefined);
               event.currentTarget.blur();
             }
           }}
         />
-        <span aria-hidden="true" className="font-brand-mono -ml-1 text-xs leading-5 text-muted-foreground">
-          %
-        </span>
+        <span aria-hidden="true">%</span>
       </div>
       <Button
-        aria-label="Zoom in"
-        className="size-7 px-0"
+        aria-label="확대"
+        className={ZOOM_BUTTON_CLASS}
         disabled={zoom >= MAX_PREVIEW_ZOOM}
         size="icon"
-        title="한 단계 확대"
+        title="확대 (+)"
         variant="ghost"
         onClick={onZoomIn}
       >
-        <Plus data-icon="inline-start" />
+        <PlusIcon />
       </Button>
       <Button
-        aria-label="Zoom in by 100 percent"
-        className="size-7 px-0"
+        aria-label="100% 확대"
+        className={ZOOM_BUTTON_CLASS}
         disabled={zoom >= MAX_PREVIEW_ZOOM}
         size="icon"
-        title="100% 확대"
+        title="100% 확대 (Shift와 +)"
         variant="ghost"
         onClick={onZoomInFast}
       >
-        <ChevronsRight data-icon="inline-start" />
+        <DoubleChevronRightIcon />
       </Button>
     </div>
   );
 }
 
-function PreviewPane({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}) {
+const ZOOM_BUTTON_CLASS = "hover:bg-border xl:size-9";
+
+function PreviewPane({ title, testId, children }: { title: string; testId: string; children: React.ReactNode }) {
   return (
-    <div
-      data-testid={`preview-pane-${title.toLowerCase()}`}
-      className="flex h-[360px] shrink-0 flex-col gap-2 overflow-hidden p-2 sm:gap-3 sm:p-3 xl:h-auto xl:min-h-0 xl:shrink xl:flex-1"
-    >
-      <div className="min-w-0 shrink-0">
-        <h3 className="text-sm font-semibold leading-5 text-ink">{title}</h3>
-        <p className="truncate text-xs leading-5 text-muted-foreground">{description}</p>
-      </div>
-      <div
-        data-testid={`preview-pane-body-${title.toLowerCase()}`}
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto"
-      >
-        {children}
-      </div>
+    <div data-testid={`preview-pane-${testId}`} className="flex min-h-0 min-w-0 flex-col gap-2">
+      <h3 className="shrink-0 text-sm font-semibold leading-5 text-body">{title}</h3>
+      {children}
     </div>
   );
 }
@@ -479,12 +476,12 @@ function MediaPreview({
   };
   const stopPan = () => setIsPanning(false);
   const frameClassName =
-    "flex h-[220px] shrink-0 overflow-auto rounded-md bg-secondary xl:min-h-[160px] xl:flex-1";
+    "flex h-[min(46dvh,320px)] shrink-0 overflow-auto rounded-md bg-secondary md:h-auto md:min-h-0 md:flex-1 md:shrink";
   /*
    * 크기 전환을 두지 않습니다. 전환 중에는 내용 길이가 아직 자라지 않아
    * 중앙 기준 스크롤 보정값이 브라우저에 잘려버리고, 확대 직후 위치가 다시 어긋납니다.
    */
-  const mediaClassName = "m-auto max-h-none max-w-none shrink-0 rounded-md object-contain";
+  const mediaClassName = "m-auto max-h-none max-w-none shrink-0 object-contain";
   const interactiveFrameProps = {
     onPointerCancel: stopPan,
     onPointerDown: startPan,
@@ -527,7 +524,7 @@ function MediaPreview({
         src={src}
         style={mediaStyle}
       >
-        <VideoIcon aria-hidden="true" />
+        <VideoIcon />
       </video>
     </div>
   );
@@ -539,19 +536,34 @@ function getScrollMax(frame: HTMLDivElement, axis: "x" | "y") {
     : Math.max(0, frame.scrollHeight - frame.clientHeight);
 }
 
-function PreviewMetadata({ title, rows }: { title: string; rows: PreviewMetadataRow[] }) {
+/** 원본과 결과를 같은 줄에 놓아 무엇이 달라졌는지 바로 견줄 수 있게 합니다. */
+function MetadataTable({ before, after }: { before: PreviewMetadataRow[]; after: PreviewMetadataRow[] }) {
   return (
-    <div className="shrink-0 rounded-md border border-border bg-background p-2">
-      <h4 className="mb-2 text-xs font-semibold leading-4 text-muted-foreground">{title}</h4>
-      <dl className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-        {rows.map((row) => (
-          <div key={`${title}-${row.label}`} className="min-w-0 rounded-sm bg-secondary px-2 py-1.5">
-            <dt className="text-[11px] leading-4 text-muted-foreground">{row.label}</dt>
-            {/* 라벨과 값의 위계를 가중치로만 벌립니다. 색을 더 올리면 잉크 계단이 무너집니다. */}
-            <dd className="font-brand-mono truncate text-xs font-medium leading-4 text-ink">{row.value}</dd>
-          </div>
+    <table aria-label="원본과 결과 파일 정보" className="w-full shrink-0 table-fixed text-left text-sm leading-5">
+      <thead className="text-[13px] text-muted-foreground">
+        <tr>
+          <th className="w-[72px] pb-2 font-medium" scope="col">
+            항목
+          </th>
+          <th className="pb-2 pr-3 font-medium" scope="col">
+            원본
+          </th>
+          <th className="pb-2 font-medium" scope="col">
+            결과
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {before.map((row, index) => (
+          <tr key={row.label} className="align-top">
+            <th className="py-1 font-medium text-muted-foreground" scope="row">
+              {row.label}
+            </th>
+            <td className="break-words py-1 pr-3 font-medium text-ink [word-break:break-word]">{row.value}</td>
+            <td className="break-words py-1 font-medium text-ink [word-break:break-word]">{after[index]?.value ?? "-"}</td>
+          </tr>
         ))}
-      </dl>
-    </div>
+      </tbody>
+    </table>
   );
 }

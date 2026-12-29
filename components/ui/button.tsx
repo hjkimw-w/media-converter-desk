@@ -4,23 +4,22 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-sm px-4 py-3 text-sm font-medium leading-5 transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4",
+  "inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-sm font-semibold transition-[background-color,color,opacity,transform] duration-150 ease-soft active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:size-5 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/85",
-        secondary: "border border-border bg-card text-ink hover:bg-secondary",
-        outline: "border border-border bg-card text-ink hover:bg-secondary",
+        /** 화면에서 지금 할 일 하나에만 씁니다. */
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        soft: "bg-link-soft text-link-deep hover:bg-link-soft/70",
+        secondary: "bg-secondary text-ink hover:bg-border",
         ghost: "text-body hover:bg-secondary hover:text-ink",
-        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive-deep",
+        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
       },
+      // 손가락으로 누르는 화면(1280px 미만)에서는 모든 크기가 44px 이상입니다.
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-8 rounded-sm px-3 text-xs",
-        lg: "h-12 rounded-sm px-5",
-        icon: "size-10 p-0",
-        // 마케팅 CTA 전용 pill. 앱/내비 크롬에는 쓰지 않습니다.
-        pill: "h-11 rounded-pill px-[14px] text-base",
+        default: "h-12 px-5 text-base xl:h-11 xl:text-[15px]",
+        sm: "h-11 px-3 text-sm xl:h-9",
+        icon: "size-11 p-0 xl:size-10",
       },
     },
     defaultVariants: {

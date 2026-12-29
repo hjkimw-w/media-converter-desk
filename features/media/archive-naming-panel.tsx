@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive } from "lucide-react";
+import { Field, SettingsSection } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { getArchiveFilename } from "@/lib/media/archive";
 
@@ -11,26 +11,13 @@ type ArchiveNamingPanelProps = {
 
 export function ArchiveNamingPanel({ archiveName, onArchiveNameChange }: ArchiveNamingPanelProps) {
   return (
-    <section className="rounded-md border border-border bg-background p-3">
-      <div className="mb-3 flex items-start gap-3">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-sm border border-border bg-secondary text-primary">
-          <Archive aria-hidden="true" />
-        </div>
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold leading-5">Archive naming</h3>
-          <p className="text-xs leading-5 text-muted-foreground">여러 결과를 받을 때 생성되는 ZIP 이름입니다.</p>
-        </div>
-      </div>
-      <div className="grid gap-2">
-        <Input
-          aria-label="Archive filename"
-          value={archiveName}
-          onChange={(event) => onArchiveNameChange(event.target.value)}
-        />
-        <p className="font-brand-mono truncate rounded-sm bg-secondary px-2 py-1.5 text-xs text-muted-foreground">
-          {getArchiveFilename(archiveName)}
-        </p>
-      </div>
-    </section>
+    <SettingsSection description="여러 결과를 한꺼번에 받을 때 쓰는 이름입니다." title="ZIP 이름">
+      <Field label="ZIP 파일 이름">
+        <Input value={archiveName} onChange={(event) => onArchiveNameChange(event.target.value)} />
+      </Field>
+      <p className="break-all text-sm text-muted-foreground">
+        미리보기 <span className="ml-1 font-semibold text-ink">{getArchiveFilename(archiveName)}</span>
+      </p>
+    </SettingsSection>
   );
 }

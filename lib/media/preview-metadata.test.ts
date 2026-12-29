@@ -5,25 +5,25 @@ import type { UploadedMedia } from "@/types/media";
 describe("buildPreviewMetadata", () => {
   it("returns before and after metadata rows for converted images", () => {
     const metadata = buildPreviewMetadata(createImageItem(true));
-    const labels = ["File Name", "File Size", "Format", "MIME", "Dimensions", "Alpha", "Change"];
+    const labels = ["파일 이름", "용량", "형식", "MIME", "해상도", "투명도", "변화"];
 
     expect(metadata.before).toEqual([
-      { label: "File Name", value: "sample.png" },
-      { label: "File Size", value: "4.0 KB (4,096 bytes)" },
-      { label: "Format", value: "PNG" },
+      { label: "파일 이름", value: "sample.png" },
+      { label: "용량", value: "4.0 KB (4,096 bytes)" },
+      { label: "형식", value: "PNG" },
       { label: "MIME", value: "image/png" },
-      { label: "Dimensions", value: "640 x 480" },
-      { label: "Alpha", value: "Likely" },
-      { label: "Change", value: "Original" },
+      { label: "해상도", value: "640 x 480" },
+      { label: "투명도", value: "있음" },
+      { label: "변화", value: "원본" },
     ]);
     expect(metadata.after).toEqual([
-      { label: "File Name", value: "sample-320x240.webp" },
-      { label: "File Size", value: "1.1 KB (1,153 bytes)" },
-      { label: "Format", value: "WEBP" },
+      { label: "파일 이름", value: "sample-320x240.webp" },
+      { label: "용량", value: "1.1 KB (1,153 bytes)" },
+      { label: "형식", value: "WEBP" },
       { label: "MIME", value: "image/webp" },
-      { label: "Dimensions", value: "320 x 240" },
-      { label: "Alpha", value: "Unknown" },
-      { label: "Change", value: "71.9% smaller" },
+      { label: "해상도", value: "320 x 240" },
+      { label: "투명도", value: "알 수 없음" },
+      { label: "변화", value: "71.9% 감소" },
     ]);
     expect(metadata.before.map((row) => row.label)).toEqual(labels);
     expect(metadata.after.map((row) => row.label)).toEqual(labels);
@@ -34,26 +34,26 @@ describe("buildPreviewMetadata", () => {
 
     expect(metadata.after.map((row) => row.label)).toEqual(metadata.before.map((row) => row.label));
     expect(metadata.after).toEqual([
-      { label: "File Name", value: "변환 후 표시" },
-      { label: "File Size", value: "-" },
-      { label: "Format", value: "-" },
+      { label: "파일 이름", value: "변환 후 표시" },
+      { label: "용량", value: "-" },
+      { label: "형식", value: "-" },
       { label: "MIME", value: "-" },
-      { label: "Dimensions", value: "-" },
-      { label: "Alpha", value: "-" },
-      { label: "Change", value: "-" },
+      { label: "해상도", value: "-" },
+      { label: "투명도", value: "-" },
+      { label: "변화", value: "-" },
     ]);
   });
 
   it("keeps the same metadata order for converted videos", () => {
     const metadata = buildPreviewMetadata(createVideoItem());
-    const labels = ["File Name", "File Size", "Format", "MIME", "Dimensions", "Duration", "FPS", "Audio", "Change"];
+    const labels = ["파일 이름", "용량", "형식", "MIME", "해상도", "길이", "FPS", "오디오", "변화"];
 
     expect(metadata.before.map((row) => row.label)).toEqual(labels);
     expect(metadata.after.map((row) => row.label)).toEqual(labels);
-    expect(metadata.before).toContainEqual({ label: "Duration", value: "0:12" });
-    expect(metadata.after).toContainEqual({ label: "Duration", value: "0:12" });
-    expect(metadata.before).toContainEqual({ label: "Format", value: "MP4" });
-    expect(metadata.after).toContainEqual({ label: "Format", value: "WEBM" });
+    expect(metadata.before).toContainEqual({ label: "길이", value: "0:12" });
+    expect(metadata.after).toContainEqual({ label: "길이", value: "0:12" });
+    expect(metadata.before).toContainEqual({ label: "형식", value: "MP4" });
+    expect(metadata.after).toContainEqual({ label: "형식", value: "WEBM" });
   });
 });
 
