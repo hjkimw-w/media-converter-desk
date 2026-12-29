@@ -567,8 +567,11 @@ export function MediaWorkspace() {
                     onArchiveNameChange={updateArchiveName}
                   />
                 </div>
-                {/* 결과가 나와도 앞의 두 값이 밀리지 않도록, 길어지는 결과 칸을 맨 뒤에 넓게 둡니다. */}
-                <dl className="mt-3 grid grid-cols-[auto_auto_1fr] gap-x-3 rounded-md bg-secondary px-4 py-3 sm:grid-cols-[1fr_1fr_2fr]">
+                {/*
+                  결과가 나와도 앞의 두 값이 밀리지 않도록, 길어지는 결과 칸을 맨 뒤에 넓게 둡니다.
+                  목록 너비를 끌어서 바꿀 수 있으므로 화면이 아닌 목록 폭을 기준으로 나눕니다.
+                */}
+                <dl className="mt-3 grid grid-cols-[auto_auto_1fr] gap-x-2 rounded-md bg-secondary/60 px-3 py-3 [@container_(min-width:480px)]:grid-cols-[1fr_1fr_2fr] [@container_(min-width:480px)]:gap-x-3 [@container_(min-width:480px)]:px-4">
                   <SummaryMetric label="변환 완료" testId="metric-converted">
                     {/* 변환 중 자릿수가 늘어도 뒤의 값이 밀리지 않게 합니다. */}
                     <SlotNumber minWidth={`${String(items.length).length}ch`} value={convertedCount} />
@@ -582,7 +585,7 @@ export function MediaWorkspace() {
                     note={
                       convertedCount > 0 ? (
                         <Badge
-                          className="ml-2 max-sm:bg-transparent max-sm:p-0 max-[359px]:sr-only"
+                          className="ml-2 [@container_(max-width:479px)]:bg-transparent [@container_(max-width:479px)]:p-0"
                           variant={totalOutputSize > convertedInputSize ? "warning" : "success"}
                         >
                           {formatPercentChange(convertedInputSize, totalOutputSize)}
@@ -762,7 +765,8 @@ function SummaryMetric({
   return (
     <div className="min-w-0 whitespace-nowrap" data-testid={testId}>
       <dt className="text-[13px] leading-5 text-muted-foreground">{label}</dt>
-      <dd className="flex h-6 items-center text-base font-bold text-ink">
+      {/* 폭이 모자라면 덧붙인 값이 다음 줄로 넘어가 가려집니다. 상자 밖으로 삐져나오거나 반쯤 잘리지 않습니다. */}
+      <dd className={cn("flex h-6 items-center text-base font-bold text-ink", note && "flex-wrap overflow-hidden")}>
         {children}
         {note}
       </dd>

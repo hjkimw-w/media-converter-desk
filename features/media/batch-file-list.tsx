@@ -242,12 +242,15 @@ export function BatchFileList({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-1 sm:px-5">
-        <p aria-live="polite" className="shrink-0 text-sm font-medium text-muted-foreground">
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-1 [container-type:inline-size] sm:px-5">
+        <p
+          aria-live="polite"
+          className="shrink-0 text-sm font-medium text-muted-foreground [@container_(max-width:290px)]:sr-only"
+        >
           {selectedVisibleCount}개 선택
         </p>
-        {/* 모바일에서는 아이콘을 빼서 세 버튼이 한 줄에 들어오게 합니다. */}
-        <div className="-mr-2 flex items-center justify-end sm:gap-1 max-sm:[&_svg]:hidden">
+        {/* 목록이 좁으면 아이콘을, 더 좁으면 실행 바에도 있는 선택 개수를 빼서 세 버튼이 한 줄에 들어오게 합니다. */}
+        <div className="ml-auto flex items-center justify-end sm:gap-1 [@container_(max-width:380px)]:[&_svg]:hidden">
           {shouldShowGroupHeaders ? (
             <Button className="px-2" size="sm" variant="ghost" onClick={toggleAllGroups}>
               {areAllGroupsCollapsed ? <ExpandIcon /> : <CollapseIcon />}
@@ -306,7 +309,7 @@ export function BatchFileList({
               {shouldShowGroupHeaders ? (
                 <div
                   className={cn(
-                    "group/head flex min-h-[52px] items-center gap-1 rounded-md bg-secondary py-1 pl-3 pr-1 transition-[background-color,box-shadow] duration-150",
+                    "group/head flex min-h-[52px] items-center [container-type:inline-size] gap-1 rounded-md bg-secondary py-1 pl-3 pr-1 transition-[background-color,box-shadow] duration-150",
                     draggingGroupKey === group.key && "bg-link-soft",
                     getDropIndicatorClass(groupDropTarget, group.key),
                   )}
@@ -364,13 +367,14 @@ export function BatchFileList({
                           />
                           <Button
                             aria-label={`${group.label} 그룹 삭제`}
-                            className="ml-auto px-2 text-muted-foreground hover:bg-destructive-soft hover:text-destructive-deep max-sm:w-11"
+                            className="ml-auto px-2 text-muted-foreground hover:bg-destructive-soft hover:text-destructive-deep [@container_(max-width:420px)]:w-11"
                             size="sm"
                             variant="ghost"
                             onClick={() => onRemoveFolder(group.key)}
                           >
                             <TrashIcon />
-                            <span className="max-sm:hidden">그룹 삭제</span>
+                            {/* 목록이 좁으면 폴더 이름이 보일 자리를 남깁니다. */}
+                            <span className="[@container_(max-width:420px)]:hidden">그룹 삭제</span>
                           </Button>
                         </>
                       ) : null}
