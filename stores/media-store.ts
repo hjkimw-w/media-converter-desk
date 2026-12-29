@@ -22,7 +22,8 @@ type MediaStore = {
   videoOptions: VideoProcessOptions;
   filenameTemplate: string;
   archiveName: string;
-  addItem: (item: UploadedMedia) => void;
+  /** 여러 파일을 한 번에 추가합니다. 하나씩 넣으면 그때마다 폴더와 아래 행이 밀려납니다. */
+  addItems: (items: UploadedMedia[]) => void;
   removeItem: (id: string) => void;
   updateItemName: (id: string, name: string) => void;
   renameFolderGroup: (folderKey: string, name: string) => void;
@@ -30,6 +31,7 @@ type MediaStore = {
   reorderGroups: (sourceGroupKey: string, targetGroupKey: string, placement?: ReorderPlacement) => void;
   clearItems: () => void;
   selectItem: (id: string) => void;
+  setMetadata: (id: string, metadata: NonNullable<UploadedMedia["metadata"]>) => void;
   updateStatus: (id: string, status: ProcessStatus, progress?: number) => void;
   updateProgress: (id: string, progress: number) => void;
   setResult: (id: string, result: ProcessResult) => void;
@@ -48,10 +50,10 @@ export const useMediaStore = create<MediaStore>((set) => ({
   videoOptions: DEFAULT_VIDEO_OPTIONS,
   filenameTemplate: DEFAULT_FILENAME_TEMPLATE,
   archiveName: DEFAULT_ARCHIVE_NAME,
-  addItem: (item) =>
+  addItems: (items) =>
     set((state) => ({
-      items: [...state.items, item],
-      selectedId: state.selectedId ?? item.id,
+      items: [...state.items, ...items],
+      selectedId: state.selectedId ?? items[0]?.id,
     })),
   removeItem: (id) =>
     set((state) => {
@@ -134,6 +136,10 @@ export const useMediaStore = create<MediaStore>((set) => ({
       return { items: [], selectedId: undefined };
     }),
   selectItem: (id) => set({ selectedId: id }),
+  setMetadata: (id, metadata) =>
+    set((state) => ({
+      items: state.items.map((item) => (item.id === id ? { ...item, metadata } : item)),
+    })),
   updateStatus: (id, status, progress) =>
     set((state) => ({
       items: state.items.map((item) =>
