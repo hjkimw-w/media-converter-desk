@@ -182,11 +182,13 @@ export function FileUploader({ onFilesSelected, isCompact = false }: FileUploade
       aria-label="파일 추가 영역"
       className={cn(
         "shrink-0 rounded-lg bg-card",
-        isCompact ? "p-2 sm:p-3" : "flex flex-col justify-center px-5 pb-5 pt-8 text-center md:min-h-0 md:flex-1 md:overflow-y-auto",
+        isCompact
+          ? "p-2 sm:p-3"
+          : "flex flex-col justify-center px-5 pb-5 pt-8 text-center restoring:flex-none restoring:p-2 sm:restoring:p-3 md:min-h-0 md:flex-1 md:overflow-y-auto",
       )}
     >
       {isCompact ? null : (
-        <div className="mb-6 flex flex-col items-center">
+        <div className="mb-6 flex flex-col items-center restoring:hidden">
           <AddMediaGraphic className="mb-5" />
           <h2 className="text-xl font-bold leading-7 text-ink">변환할 파일을 추가하세요</h2>
           <p className="mt-1 text-[15px] leading-6 text-body">
@@ -194,10 +196,10 @@ export function FileUploader({ onFilesSelected, isCompact = false }: FileUploade
           </p>
         </div>
       )}
-      <div className={cn("grid grid-cols-2 gap-2", !isCompact && "mx-auto w-full max-w-sm")}>
+      <div className={cn("grid grid-cols-2 gap-2", !isCompact && "mx-auto w-full max-w-sm restoring:max-w-none")}>
         <Button
           asChild
-          className="has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-card"
+          className="restoring:bg-link-soft restoring:text-link-deep has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-card"
           variant={isCompact ? "soft" : "default"}
         >
           <label className="cursor-pointer">

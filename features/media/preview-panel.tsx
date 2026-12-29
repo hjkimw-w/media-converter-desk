@@ -137,7 +137,7 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
     return (
       <section
         data-testid="empty-preview-panel"
-        className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto rounded-lg bg-card p-6 text-center"
+        className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto rounded-lg bg-card p-6 text-center restoring:[&>*]:invisible"
       >
         <CompareGraphic className="mb-6" />
         <h2 className="text-xl font-bold leading-7 text-ink">미리보기</h2>
