@@ -226,8 +226,6 @@ export function BatchFileList({
     setGroupDropTarget(undefined);
   };
 
-  const layoutKey = [...items.map((item) => item.id), ...[...collapsedFolders].map((entry) => entry.join(":"))].join();
-
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-1 sm:px-5">
@@ -262,7 +260,8 @@ export function BatchFileList({
       </div>
       <ListMotion
         className="flex flex-col gap-3 px-2 pb-3 pt-1 [scrollbar-gutter:stable] sm:px-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
-        layoutKey={layoutKey}
+        foldKey={[...collapsedFolders].map((entry) => entry.join(":")).join()}
+        layoutKey={items.map((item) => item.id).join()}
         listRef={listRef}
       >
         {groups.map((group) => {
