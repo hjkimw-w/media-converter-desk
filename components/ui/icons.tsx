@@ -267,6 +267,14 @@ export const HelpIcon: IconComponent = (props) => (
   </Icon>
 );
 
+export const MagnifierIcon: IconComponent = (props) => (
+  <Icon {...props}>
+    <circle cx="10.5" cy="10.5" r="6.75" {...TINT} />
+    <circle cx="10.5" cy="10.5" r="6.75" />
+    <path d="m15.6 15.6 4.9 4.9" strokeWidth="2.75" />
+  </Icon>
+);
+
 /* ---------- 선택과 상태 ---------- */
 
 export const SelectAllIcon: IconComponent = (props) => (

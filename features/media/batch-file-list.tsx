@@ -250,9 +250,9 @@ export function BatchFileList({
       <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 [container-type:inline-size] sm:px-5">
         <p
           aria-live="polite"
-          className="shrink-0 text-sm font-medium text-muted-foreground [@container_(max-width:290px)]:sr-only"
+          className="shrink-0 text-[15px] font-semibold text-body sm:text-base [@container_(max-width:290px)]:sr-only"
         >
-          <span className="font-semibold text-ink">{selectedVisibleCount}</span>개 선택
+          <span className="font-bold text-ink">{selectedVisibleCount}</span>개 선택
         </p>
         {/* 목록이 좁으면 아이콘을, 더 좁으면 실행 바에도 있는 선택 개수를 빼서 세 버튼이 한 줄에 들어오게 합니다. */}
         <div className="ml-auto flex items-center justify-end sm:gap-1 [@container_(max-width:380px)]:[&_svg]:hidden">
@@ -326,7 +326,7 @@ export function BatchFileList({
               {shouldShowGroupHeaders ? (
                 <div
                   className={cn(
-                    "group/head flex min-h-[52px] scroll-mt-2 items-center [container-type:inline-size] gap-1 rounded-md bg-secondary py-1 pl-3 pr-1 transition-[background-color,box-shadow] duration-150",
+                    "group/head relative isolate flex min-h-[52px] scroll-mt-2 items-center [container-type:inline-size] gap-1 rounded-md bg-secondary py-1 pl-3 pr-1 transition-[background-color,box-shadow] duration-150",
                     draggingGroupKey === group.key && "bg-link-soft",
                     getDropIndicatorClass(groupDropTarget, group.key),
                   )}
@@ -384,14 +384,13 @@ export function BatchFileList({
                           />
                           <Button
                             aria-label={`${group.label} 그룹 삭제`}
-                            className="ml-auto px-2 text-muted-foreground hover:bg-destructive-soft hover:text-destructive-deep [@container_(max-width:420px)]:w-11"
-                            size="sm"
+                            className="ml-auto text-muted-foreground hover:bg-transparent hover:text-destructive [&_svg]:size-4"
+                            size="icon"
+                            title="그룹 삭제"
                             variant="ghost"
                             onClick={() => onRemoveFolder(group.key)}
                           >
                             <TrashIcon />
-                            {/* 목록이 좁으면 폴더 이름이 보일 자리를 남깁니다. */}
-                            <span className="[@container_(max-width:420px)]:hidden">그룹 삭제</span>
                           </Button>
                         </>
                       ) : null}
@@ -526,7 +525,7 @@ export function BatchFileList({
                             {/* 좁은 화면에서는 변환 뒤에 버튼이 끼어들어 이름이 밀리지 않도록 미리보기의 결과 칸에 둡니다. */}
                             <Button
                               aria-label={`${item.name} 다운로드`}
-                              className="hover:bg-link-soft hover:text-link-deep max-xl:hidden"
+                              className="hover:bg-link-soft hover:text-link-deep max-xl:hidden [&_svg]:size-4"
                               disabled={!canDownload}
                               size="icon"
                               variant="ghost"
@@ -540,7 +539,7 @@ export function BatchFileList({
                             </Button>
                             <Button
                               aria-label={`${item.name} 삭제`}
-                              className="text-muted-foreground hover:bg-destructive-soft hover:text-destructive-deep"
+                              className="text-muted-foreground hover:bg-destructive-soft hover:text-destructive-deep [&_svg]:size-4"
                               size="icon"
                               variant="ghost"
                               onClick={(event) => {
@@ -699,7 +698,9 @@ function RenameButton({ className, label, onClick }: { className: string; label:
 }
 
 /**
- * 폴더 이름 전체가 여닫는 버튼입니다. 화살표만 누르게 하면 손가락으로 맞히기 어렵습니다.
+ * 폴더 줄 전체가 여닫는 버튼입니다. 화살표만 누르게 하면 손가락으로 맞히기 어렵습니다.
+ * ::after를 줄(`relative isolate`) 크기로 다른 버튼 밑에 깔아, 줄의 빈 곳만 이 버튼이 받습니다.
+ * 줄에 onClick을 달면 순서 손잡이를 끌다 놓을 때도 클릭이 되어 폴더가 여닫힙니다.
  * 열면 그 폴더를 목록 맨 위로 올려, 아래쪽에 있던 폴더도 펼친 파일이 바로 보이게 합니다.
  */
 function FolderToggle({
@@ -728,7 +729,7 @@ function FolderToggle({
     <button
       aria-expanded={!isCollapsed}
       aria-label={`${label} ${isCollapsed ? "펼치기" : "접기"}`}
-      className="flex min-h-11 min-w-0 items-center gap-2 rounded-xs pr-1 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring xl:min-h-9"
+      className="flex min-h-11 min-w-0 items-center gap-2 rounded-xs pr-1 text-left after:absolute after:inset-0 after:-z-10 after:content-[''] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring xl:min-h-9"
       type="button"
       onClick={handleClick}
     >
@@ -833,7 +834,7 @@ function SubfolderSection({
         />
       ))}
       <div
-        className="relative flex min-h-11 scroll-mt-2 items-center gap-1 rounded-sm bg-secondary/60 pl-3 pr-3 max-sm:ml-[calc(var(--depth)*12px)] xl:min-h-10"
+        className="relative isolate flex min-h-11 scroll-mt-2 items-center gap-1 rounded-sm bg-secondary/60 pl-3 pr-3 max-sm:ml-[calc(var(--depth)*12px)] xl:min-h-10"
         data-motion-key={`folder:${sectionKey}`}
       >
         {guide.isLast ? (

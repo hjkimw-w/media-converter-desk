@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PreviewPanel } from "./preview-panel";
 import type { UploadedMedia } from "@/types/media";
 
@@ -288,6 +288,108 @@ describe("PreviewPanel", () => {
       expect(fireEvent.wheel(frames[0], { deltaY: -500 })).toBe(true);
       expect(zoomInput).toHaveValue("100");
       vi.unstubAllGlobals();
+    });
+  });
+
+  describe("이미지에 마우스를 올릴 때", () => {
+    const mouse = { pointerType: "mouse" };
+    const isHintVisible = () => screen.getByTestId("zoom-hint").dataset.visible === "true";
+    const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+    const getFrames = () => screen.getAllByTestId("media-preview-frame");
+    const leavePreview = () => fireEvent.pointerLeave(screen.getByTestId("preview-panes"), mouse);
+    const hover = (target: HTMLElement, init: PointerEventInit = mouse) => {
+      fireEvent.pointerMove(target, init);
+      wait(500);
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      sessionStorage.clear();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it("잠시 머물면 스크롤 확대 안내를 보여준 뒤 숨겨야 한다", () => {
+      render(<PreviewPanel item={createConvertedImage()} />);
+
+      hover(getFrames()[0]);
+      expect(isHintVisible()).toBe(true);
+
+      wait(3000);
+      expect(isHintVisible()).toBe(false);
+    });
+
+    it("지나가기만 하면 띄우지 않고, 다음에 머물 때 보여야 한다", () => {
+      render(<PreviewPanel item={createConvertedImage()} />);
+
+      fireEvent.pointerMove(getFrames()[0], mouse);
+      wait(100);
+      leavePreview();
+      wait(3000);
+      expect(isHintVisible()).toBe(false);
+
+      hover(getFrames()[0]);
+      expect(isHintVisible()).toBe(true);
+    });
+
+    it("한 번 보여준 뒤에는 다시 들어오거나 새로고침해도 띄우지 않아야 한다", () => {
+      const { unmount } = render(<PreviewPanel item={createConvertedImage()} />);
+      hover(getFrames()[0]);
+      wait(3000);
+
+      leavePreview();
+      hover(getFrames()[1]);
+      expect(isHintVisible()).toBe(false);
+
+      unmount();
+      render(<PreviewPanel item={createConvertedImage()} />);
+      hover(getFrames()[0]);
+      expect(isHintVisible()).toBe(false);
+    });
+
+    it("이미 스크롤로 확대해 봤으면 띄우지 않아야 한다", () => {
+      render(<PreviewPanel item={createConvertedImage()} />);
+      fireEvent.wheel(getFrames()[0], { deltaY: -100 });
+
+      hover(getFrames()[0]);
+      expect(isHintVisible()).toBe(false);
+    });
+
+    it("이미지를 끌고 있는 동안에는 띄우지 않아야 한다", () => {
+      render(<PreviewPanel item={createConvertedImage()} />);
+
+      hover(getFrames()[0], { ...mouse, buttons: 1 });
+      expect(isHintVisible()).toBe(false);
+    });
+
+    it.each([
+      ["스크롤하면", (frame: HTMLElement) => fireEvent.wheel(frame, { deltaY: -100 })],
+      ["끌기 시작하면", (frame: HTMLElement) => fireEvent.pointerDown(frame, mouse)],
+      ["영역을 벗어나면", leavePreview],
+    ])("%s 안내를 바로 숨겨야 한다", (_label, interact) => {
+      render(<PreviewPanel item={createConvertedImage()} />);
+      hover(getFrames()[0]);
+      expect(isHintVisible()).toBe(true);
+
+      interact(getFrames()[0]);
+      expect(isHintVisible()).toBe(false);
+    });
+
+    it("스크롤로 확대할 수 없는 곳에서는 안내하지 않아야 한다", () => {
+      const { rerender } = render(<PreviewPanel item={{ ...createConvertedImage(), result: undefined }} />);
+      hover(screen.getByText("변환하면 결과가 여기에 표시됩니다."));
+      expect(isHintVisible()).toBe(false);
+
+      rerender(<PreviewPanel item={createConvertedImage()} />);
+      hover(getFrames()[0], { pointerType: "touch" });
+      expect(isHintVisible()).toBe(false);
+
+      vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 767px)" }));
+      hover(getFrames()[0]);
+      expect(isHintVisible()).toBe(false);
     });
   });
 

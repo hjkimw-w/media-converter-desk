@@ -33,6 +33,7 @@ import { MOBILE_QUERY } from "@/hooks/use-media-query";
 import type { SettingsSummary } from "@/lib/media/settings-summary";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { ZoomHint } from "./zoom-hint";
 
 type PreviewPanelProps = {
   item?: UploadedMedia;
@@ -61,6 +62,7 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
     original: null,
     result: null,
   });
+  const panesRef = useRef<HTMLDivElement>(null);
   const setZoom = useCallback((update: (current: number) => number, nextAnchor = ZOOM_CENTER) => {
     const frame = previewFramesRef.current.original;
     const currentScroll = { x: frame?.scrollLeft ?? 0, y: frame?.scrollTop ?? 0 };
@@ -201,7 +203,7 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
   return (
     <section
       data-testid="preview-panel"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-card [container-type:inline-size] max-md:rounded-b-none"
+      className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-card [container-type:inline-size] max-md:rounded-b-none"
     >
       {/*
         줄을 나눌지는 값 길이가 아닌 정해 둔 폭으로 정해, 설정이나 파일을 바꿔도 미리보기가 움직이지 않게 합니다.
@@ -259,6 +261,7 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
         <div className="flex min-h-full shrink-0 flex-col">
           {/* basis는 0%가 아니라 0이어야 합니다. 바깥 높이가 정해져 있지 않으면 0%는 내용 크기로 풀려, 세로로 긴 이미지가 칸을 늘립니다. */}
           <div
+            ref={panesRef}
             data-testid="preview-panes"
             className="grid shrink-0 gap-4 md:min-h-[300px] md:grow md:basis-0 md:auto-rows-fr md:landscape:min-h-[180px] md:landscape:grid-cols-2 xl:min-h-[180px] xl:grid-cols-2"
           >
@@ -313,6 +316,7 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
           />
         </div>
       </div>
+      <ZoomHint areaRef={panesRef} />
     </section>
   );
 }
@@ -607,6 +611,7 @@ function MediaPreview({
     return (
       <div
         data-testid="media-preview-frame"
+        data-zoomable
         ref={onFrameRef}
         className={`${PREVIEW_FRAME_CLASS} ${canPan ? "cursor-grab active:cursor-grabbing" : ""}`}
         {...interactiveFrameProps}
@@ -625,6 +630,7 @@ function MediaPreview({
   return (
     <div
       data-testid="media-preview-frame"
+      data-zoomable
       ref={onFrameRef}
       className={`${PREVIEW_FRAME_CLASS} ${canPan ? "cursor-grab active:cursor-grabbing" : ""}`}
       {...interactiveFrameProps}
