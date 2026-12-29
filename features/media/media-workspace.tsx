@@ -18,12 +18,20 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SlotNumber } from "@/components/ui/slot-number";
 import { BrandMark } from "@/components/ui/graphics";
-import { CloseIcon, ErrorCircleIcon, HelpIcon, ImageIcon, SettingsIcon, VideoIcon } from "@/components/ui/icons";
+import {
+  ArrowRightIcon,
+  CloseIcon,
+  ErrorCircleIcon,
+  HelpIcon,
+  ImageIcon,
+  SettingsIcon,
+  VideoIcon,
+} from "@/components/ui/icons";
 import { PROJECT_NAME } from "@/constants/project";
 import { DownloadPanel } from "@/features/download/download-panel";
 import { ImageSettingsPanel } from "@/features/image/image-settings-panel";
-import { ArchiveNamingPanel } from "@/features/media/archive-naming-panel";
-import { BatchFileList } from "@/features/media/batch-file-list";
+import { ArchiveNameField, ArchiveNamingPanel } from "@/features/media/archive-naming-panel";
+import { BatchFileList, type BatchFileListHandle } from "@/features/media/batch-file-list";
 import { OutputNamingPanel } from "@/features/media/output-naming-panel";
 import { PreviewPanel } from "@/features/media/preview-panel";
 import { QuickPreview } from "@/features/media/quick-preview";
@@ -31,7 +39,7 @@ import { OnboardingGuide } from "@/features/onboarding/onboarding-guide";
 import { ThemeToggle } from "@/features/theme/theme-toggle";
 import { FileUploader } from "@/features/upload/file-uploader";
 import { VideoSettingsPanel } from "@/features/video/video-settings-panel";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { useModal } from "@/hooks/use-modal";
 import { useSavedSession } from "@/hooks/use-saved-session";
 import { processVideoInBrowser } from "@/lib/ffmpeg/client";
@@ -69,8 +77,6 @@ import type {
   VideoProcessOptions,
 } from "@/types/media";
 
-/** 한 칸(모바일)과 두 칸(태블릿부터)을 가르는 너비. Tailwind의 `md`와 같습니다. */
-const MOBILE_QUERY = "(max-width: 767px)";
 const PANEL_RESIZE_STEP = 16;
 
 type UploadErrorItem = {
@@ -92,6 +98,7 @@ export function MediaWorkspace() {
   const unsavedCount = useSavedSession();
   const layoutRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLElement>(null);
+  const listRef = useRef<BatchFileListHandle>(null);
   const items = useMediaStore((state) => state.items);
   const selectedId = useMediaStore((state) => state.selectedId);
   const imageOptions = useMediaStore((state) => state.imageOptions);
@@ -132,12 +139,15 @@ export function MediaWorkspace() {
   const totalInputSize = items.reduce((total, item) => total + item.size, 0);
   const totalOutputSize = items.reduce((total, item) => total + (item.result?.size ?? 0), 0);
   const selectedSize = checkedItems.reduce((total, item) => total + item.size, 0);
-  const checkedConvertedCount = checkedItems.filter((item) => item.result).length;
-  const checkedFailedCount = checkedItems.filter((item) => item.status === "failed" && !item.result).length;
-  const checkedPendingCount = checkedItems.filter((item) => !item.result && item.status !== "failed").length;
-  const conversionCount = checkedItems.filter(
-    (item) => !item.result && item.status !== "pending" && item.status !== "processing" && !isUnsupportedMediaItem(item),
-  ).length;
+  const unconvertedItems = checkedItems.filter((item) =>
+    needsConversion(item, item.type === "image" ? imageOptions : videoOptions),
+  );
+  const checkedConvertedCount = checkedItems.length - unconvertedItems.length;
+  const checkedFailedCount = checkedItems.filter((item) => item.status === "failed").length;
+  const checkedPendingCount = unconvertedItems.length - checkedFailedCount;
+  const conversionTargets = unconvertedItems.filter(
+    (item) => item.status !== "pending" && item.status !== "processing" && !isUnsupportedMediaItem(item),
+  );
   const downloadableItems = checkedItems.filter((item): item is UploadedMedia & { result: ProcessResult } => Boolean(item.result));
   const downloadableCount = downloadableItems.length;
   const selectedOutputFormat =
@@ -231,7 +241,7 @@ export function MediaWorkspace() {
   const scrollToSourceItem = useCallback(
     (id: string) => {
       selectItem(id);
-      document.getElementById(`media-row-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      listRef.current?.revealItem(id);
     },
     [selectItem],
   );
@@ -249,7 +259,7 @@ export function MediaWorkspace() {
             updateProgress(item.id, progress),
           );
           const namedResult = applyOutputFilename(result, item, outputIndex, filenameTemplate);
-          setResult(item.id, namedResult);
+          setResult(item.id, { ...namedResult, options: imageOptions });
           return namedResult;
         }
 
@@ -274,7 +284,7 @@ export function MediaWorkspace() {
           updateProgress(item.id, progress),
         );
         const namedResult = applyOutputFilename(result, item, outputIndex, filenameTemplate);
-        setResult(item.id, namedResult);
+        setResult(item.id, { ...namedResult, options: videoOptions });
         return namedResult;
       } catch (error) {
         setError(item.id, {
@@ -304,19 +314,11 @@ export function MediaWorkspace() {
     [items],
   );
 
-  const convertCheckedItems = useCallback(async () => {
-    if (checkedItems.length === 0) {
-      return;
-    }
-
-    for (const item of checkedItems) {
-      if (item.result || item.status === "pending" || item.status === "processing" || isUnsupportedMediaItem(item)) {
-        continue;
-      }
-
+  const convertCheckedItems = async () => {
+    for (const item of conversionTargets) {
       await processMediaItem(item, items.findIndex((candidate) => candidate.id === item.id) + 1);
     }
-  }, [checkedItems, items, processMediaItem]);
+  };
 
   const downloadCheckedItems = useCallback(async () => {
     if (downloadableItems.length === 0) {
@@ -546,33 +548,52 @@ export function MediaWorkspace() {
               data-testid="source-queue-card"
               className="flex flex-col rounded-lg bg-card md:min-h-0 md:flex-1 md:overflow-hidden"
             >
-              <div className="shrink-0 px-4 pb-2 pt-5 sm:px-5">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-xl font-bold leading-7 text-ink">
-                    파일 목록{" "}
-                    <span className="text-link" data-testid="metric-total">
-                      {items.length}
-                    </span>
-                  </h2>
-                  <p className="flex shrink-0 items-center gap-3 text-[13px] leading-5 text-muted-foreground">
-                    <span className="inline-flex items-center gap-1" data-testid="metric-images">
-                      <ImageIcon className="size-4" />
-                      이미지 {imageCount}
-                    </span>
-                    <span className="inline-flex items-center gap-1" data-testid="metric-videos">
-                      <VideoIcon className="size-4" />
-                      영상 {videoCount}
-                    </span>
-                  </p>
+              {/* 아래 도구 줄이 요약이 아닌 폴더 목록과 한 묶음으로 보이도록, 도구 줄 위를 아래보다 넓게 띄웁니다. */}
+              <div className="shrink-0 px-4 pb-7 pt-5 [container-type:inline-size] sm:px-5">
+                {/* 목록이 넓으면 결과 zip 이름을 제목과 같은 줄에, 좁으면 이름이 잘리지 않게 다음 줄에 둡니다. */}
+                <div className="flex flex-wrap items-center justify-between gap-3 @min-[460px]:flex-nowrap">
+                  <div className="shrink-0">
+                    <h2 className="text-xl font-bold leading-7 text-ink">
+                      파일 목록{" "}
+                      <span className="text-link" data-testid="metric-total">
+                        {items.length}
+                      </span>
+                    </h2>
+                    <p className="mt-0.5 flex items-center gap-3 text-[13px] leading-5 text-muted-foreground">
+                      <span className="inline-flex items-center gap-1" data-testid="metric-images">
+                        <ImageIcon className="size-4" />
+                        이미지 {imageCount}
+                      </span>
+                      <span className="inline-flex items-center gap-1" data-testid="metric-videos">
+                        <VideoIcon className="size-4" />
+                        영상 {videoCount}
+                      </span>
+                    </p>
+                  </div>
+                  <ArchiveNameField
+                    archiveName={archiveName}
+                    className="basis-full @min-[460px]:basis-[312px]"
+                    onArchiveNameChange={updateArchiveName}
+                  />
                 </div>
-                {/* 결과가 나와도 앞의 두 값이 밀리지 않도록, 길어지는 결과 칸을 맨 뒤에 넓게 둡니다. */}
-                <dl className="mt-3 grid grid-cols-[auto_auto_1fr] gap-x-3 rounded-md bg-secondary px-4 py-3 sm:grid-cols-[1fr_1fr_2fr]">
+                {/*
+                  결과가 나와도 앞의 두 값이 밀리지 않도록, 길어지는 결과 칸을 맨 뒤에 넓게 둡니다.
+                  목록 너비를 끌어서 바꿀 수 있으므로 화면이 아닌 목록 폭을 기준으로 나눕니다.
+                */}
+                <dl className="mt-3 grid grid-cols-[auto_auto_1fr] gap-x-2 rounded-md bg-secondary/60 px-3 py-3 [@container_(min-width:480px)]:grid-cols-[1fr_1fr_2fr] [@container_(min-width:480px)]:gap-x-3 [@container_(min-width:480px)]:px-4">
                   <SummaryMetric label="변환 완료" testId="metric-converted">
                     {/* 변환 중 자릿수가 늘어도 뒤의 값이 밀리지 않게 합니다. */}
                     <SlotNumber minWidth={`${String(items.length).length}ch`} value={convertedCount} />
                     <span className="font-medium text-muted-foreground">/{items.length}</span>
                   </SummaryMetric>
-                  <SummaryMetric label="원본 용량" testId="metric-input-total-size">
+                  <SummaryMetric
+                    label="원본 용량"
+                    note={
+                      // 6px은 칸 사이 간격의 절반. 두 값의 한가운데에 놓이게 합니다.
+                      <ArrowRightIcon className="ml-2 size-4 shrink-0 text-faint [@container_(min-width:480px)]:mx-auto [@container_(min-width:480px)]:translate-x-1.5" />
+                    }
+                    testId="metric-input-total-size"
+                  >
                     {formatBytes(totalInputSize)}
                   </SummaryMetric>
                   <SummaryMetric
@@ -580,7 +601,7 @@ export function MediaWorkspace() {
                     note={
                       convertedCount > 0 ? (
                         <Badge
-                          className="ml-2 max-sm:bg-transparent max-sm:p-0 max-[359px]:sr-only"
+                          className="ml-2 [@container_(max-width:479px)]:bg-transparent [@container_(max-width:479px)]:p-0"
                           variant={totalOutputSize > convertedInputSize ? "warning" : "success"}
                         >
                           {formatPercentChange(convertedInputSize, totalOutputSize)}
@@ -594,6 +615,7 @@ export function MediaWorkspace() {
                 </dl>
               </div>
               <BatchFileList
+                ref={listRef}
                 checkedIds={checkedIds}
                 items={items}
                 selectedId={selectedId}
@@ -660,7 +682,7 @@ export function MediaWorkspace() {
             action={
               <Button
                 aria-label="미리보기 닫기"
-                className="-mr-2 -mt-2 md:hidden"
+                className="-mt-2 md:hidden"
                 size="icon"
                 variant="ghost"
                 onClick={() => setPreviewOpen(false)}
@@ -683,7 +705,7 @@ export function MediaWorkspace() {
             "fixed inset-x-0 bottom-0 z-40 rounded-t-lg shadow-floating md:static md:z-auto md:col-span-2 md:shadow-none xl:col-span-1 xl:col-start-3",
             !hasItems && "max-md:hidden",
           )}
-          conversionCount={conversionCount}
+          conversionCount={conversionTargets.length}
           convertedCount={checkedConvertedCount}
           downloadableCount={downloadableCount}
           failedCount={checkedFailedCount}
@@ -759,7 +781,8 @@ function SummaryMetric({
   return (
     <div className="min-w-0 whitespace-nowrap" data-testid={testId}>
       <dt className="text-[13px] leading-5 text-muted-foreground">{label}</dt>
-      <dd className="flex h-6 items-center text-base font-bold text-ink">
+      {/* 폭이 모자라면 덧붙인 값이 다음 줄로 넘어가 가려집니다. 상자 밖으로 삐져나오거나 반쯤 잘리지 않습니다. */}
+      <dd className={cn("flex h-6 items-center text-base font-bold text-ink", note && "flex-wrap overflow-hidden")}>
         {children}
         {note}
       </dd>
@@ -930,6 +953,11 @@ function isLikelyMobile() {
 
 function getFallbackMediaType(file: File): MediaType {
   return file.type.startsWith("video/") ? "video" : "image";
+}
+
+/** 결과가 없거나 실패했거나, 지금과 다른 설정으로 만든 결과만 있는지. */
+function needsConversion({ result, status }: UploadedMedia, options: ProcessResult["options"]) {
+  return status === "failed" || JSON.stringify(result?.options) !== JSON.stringify(options);
 }
 
 function isUnsupportedMediaItem(item: UploadedMedia) {

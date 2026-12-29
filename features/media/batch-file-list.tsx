@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { useImperativeHandle, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type Ref } from "react";
+import { flushSync } from "react-dom";
 import type { UploadedMedia } from "@/types/media";
 import { Button } from "@/components/ui/button";
 import { CHECKBOX_BOX_CLASS, Checkbox } from "@/components/ui/checkbox";
@@ -31,13 +32,21 @@ import {
   getMediaSubfolderPath,
   groupItemsBySubfolder,
   groupMediaByFolder,
+  LOOSE_MEDIA_GROUP_KEY,
   type MediaFolderGroup,
 } from "@/lib/media/folders";
 import { formatBytes, formatPercentChange } from "@/lib/media/format";
 import type { ReorderPlacement } from "@/lib/media/reorder";
+import { canAnimate } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
+export type BatchFileListHandle = {
+  /** 접힌 폴더 안에 있어도 펼쳐서 그 항목이 보이게 합니다. */
+  revealItem: (id: string) => void;
+};
+
 type BatchFileListProps = {
+  ref?: Ref<BatchFileListHandle>;
   items: UploadedMedia[];
   selectedId?: string;
   checkedIds: Set<string>;
@@ -55,7 +64,12 @@ type BatchFileListProps = {
   onRemoveFolder: (folderKey: string) => void;
 };
 
+/** 폴더 구분에 쓰는 보라. 선택(파랑)·삭제(빨강)와 한눈에 갈립니다. */
+const GROUP_TOOL_CLASS =
+  "folder-tint px-2 text-[hsl(var(--folder))] [--tint-hue:268] hover:text-[hsl(var(--folder))]";
+
 export function BatchFileList({
+  ref,
   items,
   selectedId,
   checkedIds,
@@ -76,12 +90,26 @@ export function BatchFileList({
   const [itemDropTarget, setItemDropTarget] = useState<DropTarget>();
   const [groupDropTarget, setGroupDropTarget] = useState<DropTarget>();
   const listRef = useRef<HTMLDivElement>(null);
-  const [collapsedFolders, setCollapsedFolders] = useState<CollapsedFolders>(() => new Map());
+  const [folderFolds, setFolderFolds] = useState<FolderFolds>(() => new Map());
   const [editingId, setEditingId] = useState<string>();
   const [editingName, setEditingName] = useState("");
   const [editingFolderKey, setEditingFolderKey] = useState<string>();
   const [editingFolderName, setEditingFolderName] = useState("");
   const folderTintsRef = useRef<ReadonlyMap<string, number>>(new Map());
+
+  useImperativeHandle(ref, () => ({
+    revealItem(id) {
+      const file = items.find((item) => item.id === id)?.file;
+
+      if (!file) {
+        return;
+      }
+
+      // 행이 화면에 들어간 다음에야 그 자리로 스크롤할 수 있습니다.
+      flushSync(() => setFolderFolds((current) => openFoldersTo(file, current)));
+      document.getElementById(`media-row-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    },
+  }));
 
   if (items.length === 0) {
     return (
@@ -113,32 +141,23 @@ export function BatchFileList({
   folderTintsRef.current = folderTints;
 
   const shouldShowGroupHeaders = groups.length > 1 || groups.some((group) => group.isFolder);
-  const areAllGroupsCollapsed = folderKeys.every((key) => collapsedFolders.has(key));
+  const isFolded = (key: string) => getFold(folderFolds, key) !== "open";
+  // 개별 파일은 처음부터 펼쳐져 있으므로, 폴더가 모두 접혀 있으면 다음에 할 일은 펼치기입니다.
+  const areAllGroupsCollapsed = folderKeys.every((key) => key === LOOSE_MEDIA_GROUP_KEY || isFolded(key));
   const toggleAllGroups = () => {
-    // 접을 때 키를 새로 만들어, 사라진 그룹의 잔여 키가 쌓이지 않게 합니다.
-    setCollapsedFolders(new Map(areAllGroupsCollapsed ? [] : folderKeys.map((key) => [key, "files"])));
+    // 새로 만들어, 사라진 그룹의 잔여 키가 쌓이지 않게 합니다.
+    setFolderFolds(new Map(folderKeys.map((key) => [key, areAllGroupsCollapsed ? "open" : "files"])));
   };
   /** 최상위 폴더는 그룹 접기와 똑같이, 안쪽 폴더를 접힌 채로 남기고 한꺼번에 여닫습니다. */
   const toggleGroupCollapsed = (group: { key: string; folderKeys: string[] }) => {
-    setCollapsedFolders((current) => {
-      const next = new Map(current);
-      const isCollapsed = current.has(group.key);
+    setFolderFolds((current) => {
+      const fold = getFold(current, group.key) === "open" ? "files" : "open";
 
-      group.folderKeys.forEach((key) => (isCollapsed ? next.delete(key) : next.set(key, "files")));
-
-      return next;
+      return new Map([...current, ...group.folderKeys.map((key) => [key, fold] as const)]);
     });
   };
   const toggleSubfolderCollapsed = (key: string) => {
-    setCollapsedFolders((current) => {
-      const next = new Map(current);
-
-      if (!next.delete(key)) {
-        next.set(key, "all");
-      }
-
-      return next;
-    });
+    setFolderFolds((current) => new Map(current).set(key, getFold(current, key) === "open" ? "all" : "open"));
   };
   const startRename = (item: UploadedMedia) => {
     setEditingId(item.id);
@@ -228,19 +247,33 @@ export function BatchFileList({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-1 sm:px-5">
-        <p aria-live="polite" className="shrink-0 text-sm font-medium text-muted-foreground">
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 [container-type:inline-size] sm:px-5">
+        <p
+          aria-live="polite"
+          className="shrink-0 text-sm font-medium text-muted-foreground [@container_(max-width:290px)]:sr-only"
+        >
           {selectedVisibleCount}개 선택
         </p>
-        {/* 모바일에서는 아이콘을 빼서 세 버튼이 한 줄에 들어오게 합니다. */}
-        <div className="-mr-2 flex items-center justify-end sm:gap-1 max-sm:[&_svg]:hidden">
+        {/* 목록이 좁으면 아이콘을, 더 좁으면 실행 바에도 있는 선택 개수를 빼서 세 버튼이 한 줄에 들어오게 합니다. */}
+        <div className="ml-auto flex items-center justify-end sm:gap-1 [@container_(max-width:380px)]:[&_svg]:hidden">
           {shouldShowGroupHeaders ? (
-            <Button className="px-2" size="sm" variant="ghost" onClick={toggleAllGroups}>
+            <Button className={GROUP_TOOL_CLASS} size="sm" variant="ghost" onClick={toggleAllGroups}>
               {areAllGroupsCollapsed ? <ExpandIcon /> : <CollapseIcon />}
-              {areAllGroupsCollapsed ? "그룹 펼치기" : "그룹 접기"}
+              {/* 긴 문구의 자리를 늘 잡아 두어, 누를 때마다 버튼 크기가 바뀌지 않게 합니다. */}
+              <span className="grid text-left [&>*]:col-start-1 [&>*]:row-start-1">
+                <span aria-hidden="true" className="invisible">
+                  그룹 펼치기
+                </span>
+                <span>{areAllGroupsCollapsed ? "그룹 펼치기" : "그룹 접기"}</span>
+              </span>
             </Button>
           ) : null}
-          <Button className="px-2" size="sm" variant="ghost" onClick={() => onToggleAll(!allChecked)}>
+          <Button
+            className="px-2 text-link hover:bg-link-soft hover:text-link-deep"
+            size="sm"
+            variant="ghost"
+            onClick={() => onToggleAll(!allChecked)}
+          >
             {allChecked ? <SelectNoneIcon /> : <SelectAllIcon />}
             {allChecked ? "전체 해제" : "전체 선택"}
           </Button>
@@ -259,19 +292,19 @@ export function BatchFileList({
         </div>
       </div>
       <ListMotion
-        className="flex flex-col gap-3 px-2 pb-3 pt-1 [scrollbar-gutter:stable] sm:px-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
-        foldKey={[...collapsedFolders].map((entry) => entry.join(":")).join()}
+        className="flex flex-col gap-5 px-2 pb-3 pt-2 [scrollbar-gutter:stable] sm:px-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
+        foldKey={[...folderFolds].map((entry) => entry.join(":")).join()}
         layoutKey={items.map((item) => item.id).join()}
         listRef={listRef}
       >
         {groups.map((group) => {
-          const isCollapsed = collapsedFolders.has(group.key);
+          const isCollapsed = isFolded(group.key);
           const kind = group.isFolder ? "폴더" : "그룹";
           const GroupIcon = group.isFolder ? FolderIcon : FilesIcon;
           // 폴더가 하나뿐이면 구분할 대상이 없어 색을 입히지 않습니다.
           const tintHue = topFolderKeys.length > 1 ? folderTints.get(group.key) : undefined;
           const visibleSubfolders = group.subfolders.filter(
-            ({ path }) => !isInsideCollapsedFolder(collapsedFolders, group.key, path),
+            ({ path }) => !isInsideCollapsedFolder(folderFolds, group.key, path),
           );
           const guides = getFolderGuides(visibleSubfolders.map(({ path }) => path));
 
@@ -279,8 +312,9 @@ export function BatchFileList({
             <section
               key={group.key}
               className={cn(
-                // 하위 폴더 한 단계의 폭. 태블릿은 목록이 좁아 데스크톱의 절반만 밉니다.
-                "flex flex-col gap-1 [--tree-step:16px] md:[--tree-step:8px] xl:[--tree-step:16px]",
+                // tree-step은 하위 폴더 한 단계의 폭, tree-inset은 선에서 폴더까지의 거리. 태블릿은 목록이 좁아 덜 밉니다.
+                // step이 inset보다 커야 선이 부모 폴더의 바로 아래에서 시작합니다.
+                "flex flex-col gap-(--folder-gap) [--folder-gap:8px] [--tree-inset:12px] [--tree-step:16px] md:[--tree-inset:10px] md:[--tree-step:12px] xl:[--tree-inset:12px] xl:[--tree-step:16px]",
                 tintHue !== undefined && "folder-tint",
               )}
               data-media-group-key={group.key}
@@ -292,7 +326,7 @@ export function BatchFileList({
               {shouldShowGroupHeaders ? (
                 <div
                   className={cn(
-                    "group/head flex min-h-[52px] items-center gap-1 rounded-md bg-secondary py-1 pl-3 pr-1 transition-[background-color,box-shadow] duration-150",
+                    "group/head flex min-h-[52px] scroll-mt-2 items-center [container-type:inline-size] gap-1 rounded-md bg-secondary py-1 pl-3 pr-1 transition-[background-color,box-shadow] duration-150",
                     draggingGroupKey === group.key && "bg-link-soft",
                     getDropIndicatorClass(groupDropTarget, group.key),
                   )}
@@ -350,13 +384,14 @@ export function BatchFileList({
                           />
                           <Button
                             aria-label={`${group.label} 그룹 삭제`}
-                            className="ml-auto px-2 text-muted-foreground hover:bg-destructive-soft hover:text-destructive-deep max-sm:w-11"
+                            className="ml-auto px-2 text-muted-foreground hover:bg-destructive-soft hover:text-destructive-deep [@container_(max-width:420px)]:w-11"
                             size="sm"
                             variant="ghost"
                             onClick={() => onRemoveFolder(group.key)}
                           >
                             <TrashIcon />
-                            <span className="max-sm:hidden">그룹 삭제</span>
+                            {/* 목록이 좁으면 폴더 이름이 보일 자리를 남깁니다. */}
+                            <span className="[@container_(max-width:420px)]:hidden">그룹 삭제</span>
                           </Button>
                         </>
                       ) : null}
@@ -372,7 +407,7 @@ export function BatchFileList({
                     key={subfolderKey}
                     checkedIds={checkedIds}
                     guide={guides[index]}
-                    isCollapsed={collapsedFolders.has(subfolderKey)}
+                    isCollapsed={isFolded(subfolderKey)}
                     items={subfolder.allItems}
                     label={subfolder.path && `${group.label}/${subfolder.path}`}
                     sectionKey={subfolderKey}
@@ -569,6 +604,16 @@ function RowStatus({ item, isBusy }: { item: UploadedMedia; isBusy: boolean }) {
 }
 
 function RowSummary({ item }: { item: UploadedMedia }) {
+  // 다시 변환하다 실패하면 이전 결과가 남아 있어도 실패를 먼저 알립니다.
+  if (item.error) {
+    return (
+      <p className="flex items-start gap-1 text-destructive-deep">
+        <ErrorCircleIcon className="mt-0.5 size-4 shrink-0" />
+        {item.error.message}
+      </p>
+    );
+  }
+
   if (item.result) {
     return (
       // 좁아서 다 들어가지 않으면 줄을 늘리지 않고 뒤쪽 값부터 감춥니다.
@@ -579,15 +624,6 @@ function RowSummary({ item }: { item: UploadedMedia }) {
         </span>
         <span>{formatBytes(item.result.size)}</span>
         <span>{formatPercentChange(item.size, item.result.size)}</span>
-      </p>
-    );
-  }
-
-  if (item.error) {
-    return (
-      <p className="flex items-start gap-1 text-destructive-deep">
-        <ErrorCircleIcon className="mt-0.5 size-4 shrink-0" />
-        {item.error.message}
       </p>
     );
   }
@@ -662,7 +698,10 @@ function RenameButton({ className, label, onClick }: { className: string; label:
   );
 }
 
-/** 폴더 이름 전체가 여닫는 버튼입니다. 화살표만 누르게 하면 손가락으로 맞히기 어렵습니다. */
+/**
+ * 폴더 이름 전체가 여닫는 버튼입니다. 화살표만 누르게 하면 손가락으로 맞히기 어렵습니다.
+ * 열면 그 폴더를 목록 맨 위로 올려, 아래쪽에 있던 폴더도 펼친 파일이 바로 보이게 합니다.
+ */
 function FolderToggle({
   children,
   isCollapsed,
@@ -674,13 +713,24 @@ function FolderToggle({
   label: string;
   onToggle: () => void;
 }) {
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    const header = event.currentTarget.closest("[data-motion-key]");
+
+    // 펼친 내용이 화면에 들어간 다음에야 폴더를 맨 위까지 올릴 자리가 생깁니다.
+    flushSync(onToggle);
+
+    if (isCollapsed) {
+      header?.scrollIntoView({ block: "start", behavior: canAnimate() ? "smooth" : "auto" });
+    }
+  };
+
   return (
     <button
       aria-expanded={!isCollapsed}
       aria-label={`${label} ${isCollapsed ? "펼치기" : "접기"}`}
       className="flex min-h-11 min-w-0 items-center gap-2 rounded-xs pr-1 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring xl:min-h-9"
       type="button"
-      onClick={onToggle}
+      onClick={handleClick}
     >
       <ChevronRightIcon
         className={cn(
@@ -703,10 +753,10 @@ function ItemCount({ count }: { count: number }) {
 
 /**
  * 하위 폴더 왼쪽의 선. 단계(`--depth`)마다 `--tree-step`만큼 오른쪽에 있습니다.
- * 위로 4px 더 올려 폴더 사이 간격(gap-1)을 메우므로 선이 끊기지 않습니다.
+ * 폴더 사이 간격(`--folder-gap`)만큼 위로 더 올려 그 틈을 메우므로 선이 끊기지 않습니다.
  */
 const GUIDE_LINE_CLASS =
-  "pointer-events-none absolute -top-1 border-l-[1.5px] border-[hsl(var(--folder-line)/0.8)] max-sm:hidden";
+  "pointer-events-none absolute -top-(--folder-gap) border-l-[1.5px] border-[hsl(var(--folder-line)/0.8)] max-sm:hidden";
 
 /**
  * 최상위 그룹 안의 하위 폴더 한 구역. 소제목으로 그 폴더의 파일만 체크하거나 접습니다.
@@ -741,7 +791,7 @@ function SubfolderSection({
     <div
       className={cn(
         "relative flex flex-col gap-0.5",
-        guide.childLevel && (guide.depth === 0 ? "sm:pl-[calc(var(--tree-step)+12px)]" : "sm:pl-[var(--tree-step)]"),
+        guide.childLevel && (guide.depth === 0 ? "sm:pl-[calc(var(--tree-step)+var(--tree-inset))]" : "sm:pl-[var(--tree-step)]"),
       )}
       role="list"
     >
@@ -751,7 +801,7 @@ function SubfolderSection({
           className={cn(
             GUIDE_LINE_CLASS,
             "bottom-0",
-            guide.depth === 0 ? "left-[var(--tree-step)]" : "left-[calc(var(--tree-step)-12px)]",
+            guide.depth === 0 ? "left-[var(--tree-step)]" : "left-[calc(var(--tree-step)-var(--tree-inset))]",
           )}
         />
       ) : null}
@@ -770,7 +820,7 @@ function SubfolderSection({
     // 모바일은 행을 밀면 파일명이 잘려 소제목만 들여씁니다.
     <div
       aria-label={label}
-      className="relative flex flex-col gap-1 sm:pl-[calc(var(--depth)*var(--tree-step)+12px)]"
+      className="relative flex flex-col gap-(--folder-gap) sm:pl-[calc(var(--depth)*var(--tree-step)+var(--tree-inset))]"
       role="group"
       style={{ "--depth": guide.depth } as CSSProperties}
     >
@@ -783,13 +833,13 @@ function SubfolderSection({
         />
       ))}
       <div
-        className="relative flex min-h-11 items-center gap-1 rounded-sm bg-secondary/60 pl-3 pr-3 max-sm:ml-[calc(var(--depth)*12px)] xl:min-h-10"
+        className="relative flex min-h-11 scroll-mt-2 items-center gap-1 rounded-sm bg-secondary/60 pl-3 pr-3 max-sm:ml-[calc(var(--depth)*12px)] xl:min-h-10"
         data-motion-key={`folder:${sectionKey}`}
       >
         {guide.isLast ? (
           <span
             aria-hidden="true"
-            className={cn(GUIDE_LINE_CLASS, "bottom-1/2 right-full w-3 rounded-bl-[10px] border-b-[1.5px]")}
+            className={cn(GUIDE_LINE_CLASS, "bottom-1/2 right-full w-(--tree-inset) rounded-bl-[10px] border-b-[1.5px]")}
           />
         ) : null}
         <FolderCheckbox
@@ -812,21 +862,39 @@ function SubfolderSection({
 }
 
 /**
- * 접힌 폴더와 접힌 방식. 목록에 없으면 펼쳐진 폴더입니다.
+ * 사용자가 여닫은 폴더의 상태. 여기에 없는 폴더는 방금 추가한 것이라 `files`로 접혀 있습니다.
  * - `all`: 하위 폴더 하나를 접은 상태. 안쪽 폴더까지 숨깁니다.
  * - `files`: 그룹 접기나 최상위 폴더 접기 상태. 구조를 한눈에 보도록 안쪽 폴더 이름은 남깁니다.
  */
-type CollapsedFolders = Map<string, "all" | "files">;
+type FolderFold = "open" | "all" | "files";
+type FolderFolds = ReadonlyMap<string, FolderFold>;
+
+function getFold(folds: FolderFolds, key: string): FolderFold {
+  return folds.get(key) ?? (key === LOOSE_MEDIA_GROUP_KEY ? "open" : "files");
+}
 
 function getFolderKey(groupKey: string, path: string) {
   return path ? `${groupKey}/${path}` : groupKey;
 }
 
 /** 바깥 폴더 중 하나라도 안쪽까지 접혀 있으면 이 폴더는 이름도 보이지 않아야 합니다. */
-function isInsideCollapsedFolder(collapsedFolders: CollapsedFolders, groupKey: string, path: string) {
+function isInsideCollapsedFolder(folds: FolderFolds, groupKey: string, path: string) {
+  return getOuterFolderKeys(groupKey, path).some((key) => folds.get(key) === "all");
+}
+
+function getOuterFolderKeys(groupKey: string, path: string) {
   const names = path.split("/");
 
-  return names.some((_, index) => collapsedFolders.get(getFolderKey(groupKey, names.slice(0, index).join("/"))) === "all");
+  return names.map((_, index) => getFolderKey(groupKey, names.slice(0, index).join("/")));
+}
+
+/** 파일이 든 폴더를 펼치고, 그 폴더의 이름을 숨기던 바깥 폴더는 이름이 보이는 상태로 바꿉니다. */
+function openFoldersTo(file: File, folds: FolderFolds): FolderFolds {
+  const groupKey = getMediaFolderKey(file) ?? LOOSE_MEDIA_GROUP_KEY;
+  const path = getMediaSubfolderPath(file);
+  const hidingKeys = getOuterFolderKeys(groupKey, path).filter((key) => folds.get(key) === "all");
+
+  return new Map([...folds, ...hidingKeys.map((key) => [key, "files"] as const), [getFolderKey(groupKey, path), "open"]]);
 }
 
 /** 하위 폴더는 파일의 실제 경로라 다른 하위 폴더로는 옮겨지지 않습니다. 놓을 수 없는 자리를 걸러냅니다. */

@@ -47,7 +47,7 @@ export function DownloadPanel({
 }: DownloadPanelProps) {
   const isConvertDisabled = conversionCount === 0 || isProcessing;
   const isDownloadDisabled = downloadableCount === 0 || isProcessing;
-  const helperText = getHelperText(selectedCount, downloadableCount, isProcessing);
+  const helperText = getHelperText({ convertedCount, downloadableCount, isProcessing, selectedCount });
   const hasSelection = selectedCount > 0;
   // 파란 버튼은 지금 할 일 하나에만 둡니다. 변환할 것이 남았으면 변환, 다 끝났으면 다운로드입니다.
   const isDownloadNext = conversionCount === 0 && downloadableCount > 0;
@@ -73,20 +73,21 @@ export function DownloadPanel({
         <div className="flex h-6 min-w-0 items-center justify-between gap-3 [@container_(min-width:600px)]:h-12 [@container_(min-width:600px)]:flex-1 [@container_(min-width:600px)]:flex-col [@container_(min-width:600px)]:items-start [@container_(min-width:600px)]:gap-1">
           <p
             aria-live="polite"
-            className="flex min-w-0 max-w-full items-baseline gap-2 overflow-hidden whitespace-nowrap text-sm text-muted-foreground"
+            className="flex h-6 min-w-0 max-w-full flex-wrap items-baseline gap-2 overflow-hidden whitespace-nowrap text-sm text-muted-foreground"
             data-testid="download-selection-summary"
           >
             {hasSelection ? (
               <>
                 <span className="text-base font-bold leading-6 text-ink">{selectedCount}개 선택됨</span>
-                <span className="max-[359px]:sr-only">{formatBytes(selectedSize)}</span>
+                {/* 폭이 모자라면 다음 줄로 넘어가 통째로 가려집니다. 반쯤 잘린 숫자는 틀린 값으로 읽힙니다. */}
+                <span>{formatBytes(selectedSize)}</span>
                 <span className="sr-only [@container_(min-width:760px)]:not-sr-only">{helperText}</span>
               </>
             ) : (
               <span className="leading-6">선택된 항목 없음</span>
             )}
           </p>
-          <div className="flex shrink-0 items-center gap-3" data-testid="download-status-row">
+          <div className="flex shrink-0 items-center gap-3 max-[359px]:gap-2" data-testid="download-status-row">
             <StatusPill countWidth={countWidth} icon={CheckCircleIcon} label="완료" tone="converted" value={convertedCount} />
             <StatusPill countWidth={countWidth} icon={ClockIcon} label="대기" tone="pending" value={pendingCount} />
             <StatusPill countWidth={countWidth} icon={ErrorCircleIcon} label="실패" tone="failed" value={failedCount} />
@@ -163,7 +164,12 @@ function StatusPill({
   );
 }
 
-function getHelperText(selectedCount: number, downloadableCount: number, isProcessing: boolean) {
+function getHelperText({
+  convertedCount,
+  downloadableCount,
+  isProcessing,
+  selectedCount,
+}: Pick<DownloadPanelProps, "convertedCount" | "downloadableCount" | "isProcessing" | "selectedCount">) {
   if (isProcessing) {
     return "변환하고 있습니다.";
   }
@@ -174,6 +180,11 @@ function getHelperText(selectedCount: number, downloadableCount: number, isProce
 
   if (downloadableCount === 0) {
     return "먼저 선택 항목을 변환하세요.";
+  }
+
+  // 받을 결과가 완료 수보다 많으면, 그 차이는 이전 설정으로 만든 결과입니다.
+  if (downloadableCount > convertedCount) {
+    return "새 설정으로 받으려면 다시 변환하세요.";
   }
 
   return "변환 완료 항목만 다운로드합니다.";

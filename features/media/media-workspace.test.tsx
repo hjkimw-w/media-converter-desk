@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_IMAGE_OPTIONS } from "@/constants/media";
 import { MediaWorkspace } from "./media-workspace";
 import { useMediaStore } from "@/stores/media-store";
 import type { UploadedMedia } from "@/types/media";
@@ -47,7 +48,7 @@ describe("MediaWorkspace", () => {
     useMediaStore.setState({
       items: [],
       selectedId: undefined,
-      archiveName: "converted-media-results",
+      archiveName: "",
     });
     vi.mocked(processImageInBrowser).mockClear();
     vi.mocked(saveAs).mockClear();
@@ -261,6 +262,26 @@ describe("MediaWorkspace", () => {
     expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({ block: "center", behavior: "smooth" });
   });
 
+  it("오류 안내를 누르면 접힌 폴더를 펼쳐 그 파일을 보여줘야 한다", async () => {
+    const file = new File(["pdf"], "notes.pdf", { type: "application/pdf" });
+    Object.defineProperty(file, "webkitRelativePath", { configurable: true, value: "Trip/Day1/notes.pdf" });
+
+    render(<MediaWorkspace />);
+    fireEvent.change(screen.getByLabelText("파일 추가"), { target: { files: [file] } });
+    const link = await screen.findByRole("button", { name: "notes.pdf 위치로 이동" });
+    const [item] = useMediaStore.getState().items;
+    // 하위 폴더를 직접 접으면 그 안의 폴더 이름까지 숨습니다.
+    fireEvent.click(screen.getByRole("button", { name: "Trip/Day1 하위 폴더 펼치기" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trip/Day1 하위 폴더 접기" }));
+    expect(screen.queryByTestId(`media-row-${item.id}`)).not.toBeInTheDocument();
+    vi.mocked(HTMLElement.prototype.scrollIntoView).mockClear();
+
+    fireEvent.click(link);
+
+    expect(screen.getByTestId(`media-row-${item.id}`)).toBeInTheDocument();
+    expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledOnce();
+  });
+
   it("모바일에서는 실행 바를 화면 아래에 고정하고 목록은 페이지와 함께 스크롤해야 한다", () => {
     useMediaStore.setState({ items: [createItem({ id: "sample", name: "sample.png" })], selectedId: "sample" });
     render(<MediaWorkspace />);
@@ -310,15 +331,64 @@ describe("MediaWorkspace", () => {
         createItem({ id: "ready-b", name: "ready-b.png", withResult: true }),
       ],
       selectedId: "ready-a",
-      archiveName: "converted-media-results",
+      archiveName: "",
     });
 
     render(<MediaWorkspace />);
 
     fireEvent.click(screen.getByRole("button", { name: "변환 설정" }));
-    fireEvent.change(screen.getByLabelText("ZIP 파일 이름"), {
+    fireEvent.change(within(screen.getByRole("dialog", { name: "변환 설정" })).getByLabelText("결과 zip 이름"), {
       target: { value: "client delivery" },
     });
+
+    fireEvent.click(screen.getByLabelText("ready-a.png 선택"));
+    fireEvent.click(screen.getByLabelText("ready-b.png 선택"));
+    fireEvent.click(screen.getByRole("button", { name: "2개 다운로드" }));
+
+    await waitFor(() => expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), "client delivery.zip"));
+  });
+});
+
+describe("MediaWorkspace - 파일 목록의 결과 zip 이름", () => {
+  it("이름을 비워 두면 안내 문구로 보이는 기본 이름으로 저장해야 한다", async () => {
+    useMediaStore.setState({
+      ...useMediaStore.getInitialState(),
+      items: [
+        createItem({ id: "ready-a", name: "ready-a.png", withResult: true }),
+        createItem({ id: "ready-b", name: "ready-b.png", withResult: true }),
+      ],
+      selectedId: "ready-a",
+    });
+    render(<MediaWorkspace />);
+
+    const input = within(screen.getByTestId("source-queue-card")).getByLabelText("결과 zip 이름");
+
+    expect(input).toHaveValue("");
+    expect(input).toHaveAttribute("placeholder", "converted-media-results");
+
+    fireEvent.click(screen.getByLabelText("ready-a.png 선택"));
+    fireEvent.click(screen.getByLabelText("ready-b.png 선택"));
+    fireEvent.click(screen.getByRole("button", { name: "2개 다운로드" }));
+
+    await waitFor(() => expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), "converted-media-results.zip"));
+  });
+
+  it("파일 목록에서 바꾼 이름이 변환 설정과 다운로드에 함께 쓰여야 한다", async () => {
+    useMediaStore.setState({
+      items: [
+        createItem({ id: "ready-a", name: "ready-a.png", withResult: true }),
+        createItem({ id: "ready-b", name: "ready-b.png", withResult: true }),
+      ],
+      selectedId: "ready-a",
+      archiveName: "",
+    });
+    render(<MediaWorkspace />);
+
+    fireEvent.change(within(screen.getByTestId("source-queue-card")).getByLabelText("결과 zip 이름"), {
+      target: { value: "client delivery" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "변환 설정" }));
+    expect(within(screen.getByRole("dialog", { name: "변환 설정" })).getByLabelText("결과 zip 이름")).toHaveValue("client delivery");
 
     fireEvent.click(screen.getByLabelText("ready-a.png 선택"));
     fireEvent.click(screen.getByLabelText("ready-b.png 선택"));
@@ -400,6 +470,68 @@ describe("MediaWorkspace - 파일 추가", () => {
     await waitFor(() => expect(useMediaStore.getState().items[0].status).toBe("completed"));
     expect(vi.mocked(processImageInBrowser).mock.calls[0][2]).toMatchObject({ width: 640, height: 480 });
     expect(useMediaStore.getState().items[0].metadata).toMatchObject({ width: 640, height: 480 });
+  });
+});
+
+describe("MediaWorkspace - 다시 변환", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    vi.mocked(processImageInBrowser).mockClear();
+    useMediaStore.setState({
+      imageOptions: DEFAULT_IMAGE_OPTIONS,
+      items: [createItem({ id: "a", name: "a.png" })],
+      selectedId: "a",
+    });
+  });
+  afterEach(() => useMediaStore.setState({ imageOptions: DEFAULT_IMAGE_OPTIONS }));
+
+  const changeFormat = (outputFormat: "png" | "webp") =>
+    act(() => useMediaStore.getState().updateImageOptions({ outputFormat }));
+  const convertOnce = async () => {
+    render(<MediaWorkspace />);
+    fireEvent.click(screen.getByLabelText("a.png 선택"));
+    fireEvent.click(screen.getByRole("button", { name: "1개 변환하기" }));
+    await waitFor(() => expect(screen.getByTestId("status-pill-converted")).toHaveTextContent("완료 1"));
+  };
+
+  it("변환한 뒤 형식을 바꾸면 새 형식으로 다시 변환할 수 있어야 한다", async () => {
+    await convertOnce();
+    expect(screen.getByRole("button", { name: "변환하기" })).toBeDisabled();
+
+    changeFormat("png");
+    expect(screen.getByTestId("status-pill-pending")).toHaveTextContent("대기 1");
+    // 다시 변환하기 전에도 이전 결과는 받을 수 있어야 합니다.
+    expect(screen.getByRole("button", { name: "1개 다운로드" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "1개 변환하기" }));
+
+    await waitFor(() => expect(screen.getByTestId("status-pill-converted")).toHaveTextContent("완료 1"));
+    expect(vi.mocked(processImageInBrowser).mock.calls.map(([, options]) => options.outputFormat)).toEqual(["webp", "png"]);
+    expect(screen.getByRole("button", { name: "변환하기" })).toBeDisabled();
+  });
+
+  it("바꾼 설정을 되돌리면 이미 있는 결과를 다시 변환하지 않아야 한다", async () => {
+    await convertOnce();
+    changeFormat("png");
+    changeFormat("webp");
+
+    expect(screen.getByRole("button", { name: "변환하기" })).toBeDisabled();
+    expect(screen.getByTestId("status-pill-converted")).toHaveTextContent("완료 1");
+  });
+
+  it("다시 변환하다 실패하면 이전 결과는 남기고 실패를 알려야 한다", async () => {
+    await convertOnce();
+    changeFormat("png");
+    vi.mocked(processImageInBrowser).mockRejectedValueOnce(new Error("encode"));
+    fireEvent.click(screen.getByRole("button", { name: "1개 변환하기" }));
+
+    await waitFor(() => expect(screen.getByTestId("status-pill-failed")).toHaveTextContent("실패 1"));
+    expect(screen.getByTestId("media-status-a")).toHaveTextContent("이미지 변환에 실패했습니다.");
+    expect(screen.getByRole("button", { name: "1개 다운로드" })).toBeEnabled();
+
+    // 원래 형식으로 되돌려도 실패한 파일은 다시 시도할 수 있어야 합니다.
+    changeFormat("webp");
+    expect(screen.getByRole("button", { name: "1개 변환하기" })).toBeEnabled();
   });
 });
 

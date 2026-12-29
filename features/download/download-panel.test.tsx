@@ -59,6 +59,12 @@ describe("DownloadPanel", () => {
     expect(screen.getByRole("button", { name: "다운로드" })).toBeDisabled();
   });
 
+  it("설정이 바뀌어 이전 결과만 있으면 다시 변환해야 새 설정이 적용됨을 알려야 한다", () => {
+    renderPanel({ conversionCount: 2, downloadableCount: 2, pendingCount: 2, selectedCount: 2 });
+
+    expect(screen.getByText("새 설정으로 받으려면 다시 변환하세요.")).toBeInTheDocument();
+  });
+
   it("선택이 없으면 안내 문구 없이 두 버튼을 모두 막아야 한다", () => {
     renderPanel();
 

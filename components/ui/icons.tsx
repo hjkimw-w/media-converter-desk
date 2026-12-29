@@ -57,6 +57,13 @@ export const CloseIcon: IconComponent = (props) => (
   </Icon>
 );
 
+/** 원본에서 결과로 이어진다는 뜻. 펼치기와 헷갈리지 않게 꼬리를 답니다. */
+export const ArrowRightIcon: IconComponent = (props) => (
+  <Icon {...props}>
+    <path d="M5 12h13.5m-5.5-6 6 6-6 6" />
+  </Icon>
+);
+
 export const ChevronRightIcon: IconComponent = (props) => (
   <Icon {...props}>
     <path d="m9.5 6 6 6-6 6" />
@@ -224,6 +231,18 @@ export const SettingsIcon: IconComponent = (props) => (
     <path d="M4 8h16M4 16h16" opacity="0.38" />
     <circle cx="15.5" cy="8" r="3.4" {...SOLID} />
     <circle cx="8.5" cy="16" r="3.4" {...SOLID} />
+  </Icon>
+);
+
+/** 지금 적용된 설정값의 표시. 설정을 여는 버튼은 슬라이더(SettingsIcon)입니다. */
+export const GearIcon: IconComponent = (props) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="3" {...TINT} />
+    <circle cx="12" cy="12" r="5" strokeWidth="4" />
+    <path
+      d="M12 5.5V4.2m0 15.6v-1.3M5.5 12H4.2m15.6 0h-1.3M7.4 7.4l-.9-.9m11 11-.9-.9m0-9.2.9-.9m-11 11 .9-.9"
+      strokeWidth="3.4"
+    />
   </Icon>
 );
 
