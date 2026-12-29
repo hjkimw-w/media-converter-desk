@@ -1,3 +1,4 @@
+import { DEFAULT_ARCHIVE_NAME } from "@/lib/media/archive";
 import { applyFolderIdentity, getFolderIdentity } from "@/lib/media/folders";
 import {
   getFileKey,
@@ -98,7 +99,12 @@ export function createSessionSaver({
       // 방금 읽은 파일을 곧바로 다시 쓰지 않게 합니다.
       blobs.forEach((blob, key) => savedBlobs.set(key, blob));
 
-      return { ...settings, items: items.flatMap((item) => toUploadedMedia(item, blobs) ?? []) };
+      return {
+        ...settings,
+        // 예전에는 기본 이름이 입력값으로 저장되었습니다. 비워야 안내 문구로 보입니다.
+        archiveName: settings.archiveName === DEFAULT_ARCHIVE_NAME ? "" : settings.archiveName,
+        items: items.flatMap((item) => toUploadedMedia(item, blobs) ?? []),
+      };
     },
   };
 }

@@ -49,6 +49,14 @@ describe("createSessionSaver", () => {
     expect(restored?.items[0].result?.blob).toBeInstanceOf(Blob);
   });
 
+  it("예전에 저장된 기본 zip 이름은 직접 입력한 값으로 되살리지 않아야 한다", async () => {
+    const { reload, saver } = setup();
+
+    await saver.save(createState([createItem("a")], { archiveName: "converted-media-results" }));
+
+    expect((await reload())?.archiveName).toBe("");
+  });
+
   it("변환하던 중에 새로고침하면 다시 변환할 수 있는 상태로 돌아와야 한다", async () => {
     const { reload, saver } = setup();
 

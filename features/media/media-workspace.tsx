@@ -22,7 +22,7 @@ import { CloseIcon, ErrorCircleIcon, HelpIcon, ImageIcon, SettingsIcon, VideoIco
 import { PROJECT_NAME } from "@/constants/project";
 import { DownloadPanel } from "@/features/download/download-panel";
 import { ImageSettingsPanel } from "@/features/image/image-settings-panel";
-import { ArchiveNamingPanel } from "@/features/media/archive-naming-panel";
+import { ArchiveNameField, ArchiveNamingPanel } from "@/features/media/archive-naming-panel";
 import { BatchFileList, type BatchFileListHandle } from "@/features/media/batch-file-list";
 import { OutputNamingPanel } from "@/features/media/output-naming-panel";
 import { PreviewPanel } from "@/features/media/preview-panel";
@@ -540,24 +540,32 @@ export function MediaWorkspace() {
               data-testid="source-queue-card"
               className="flex flex-col rounded-lg bg-card md:min-h-0 md:flex-1 md:overflow-hidden"
             >
-              <div className="shrink-0 px-4 pb-2 pt-5 sm:px-5">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-xl font-bold leading-7 text-ink">
-                    파일 목록{" "}
-                    <span className="text-link" data-testid="metric-total">
-                      {items.length}
-                    </span>
-                  </h2>
-                  <p className="flex shrink-0 items-center gap-3 text-[13px] leading-5 text-muted-foreground">
-                    <span className="inline-flex items-center gap-1" data-testid="metric-images">
-                      <ImageIcon className="size-4" />
-                      이미지 {imageCount}
-                    </span>
-                    <span className="inline-flex items-center gap-1" data-testid="metric-videos">
-                      <VideoIcon className="size-4" />
-                      영상 {videoCount}
-                    </span>
-                  </p>
+              <div className="shrink-0 px-4 pb-2 pt-5 [container-type:inline-size] sm:px-5">
+                {/* 목록이 넓으면 결과 zip 이름을 제목과 같은 줄에, 좁으면 이름이 잘리지 않게 다음 줄에 둡니다. */}
+                <div className="flex flex-wrap items-center justify-between gap-3 @min-[460px]:flex-nowrap">
+                  <div className="shrink-0">
+                    <h2 className="text-xl font-bold leading-7 text-ink">
+                      파일 목록{" "}
+                      <span className="text-link" data-testid="metric-total">
+                        {items.length}
+                      </span>
+                    </h2>
+                    <p className="mt-0.5 flex items-center gap-3 text-[13px] leading-5 text-muted-foreground">
+                      <span className="inline-flex items-center gap-1" data-testid="metric-images">
+                        <ImageIcon className="size-4" />
+                        이미지 {imageCount}
+                      </span>
+                      <span className="inline-flex items-center gap-1" data-testid="metric-videos">
+                        <VideoIcon className="size-4" />
+                        영상 {videoCount}
+                      </span>
+                    </p>
+                  </div>
+                  <ArchiveNameField
+                    archiveName={archiveName}
+                    className="basis-full @min-[460px]:basis-[312px]"
+                    onArchiveNameChange={updateArchiveName}
+                  />
                 </div>
                 {/* 결과가 나와도 앞의 두 값이 밀리지 않도록, 길어지는 결과 칸을 맨 뒤에 넓게 둡니다. */}
                 <dl className="mt-3 grid grid-cols-[auto_auto_1fr] gap-x-3 rounded-md bg-secondary px-4 py-3 sm:grid-cols-[1fr_1fr_2fr]">

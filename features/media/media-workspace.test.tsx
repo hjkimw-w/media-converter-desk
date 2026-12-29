@@ -48,7 +48,7 @@ describe("MediaWorkspace", () => {
     useMediaStore.setState({
       items: [],
       selectedId: undefined,
-      archiveName: "converted-media-results",
+      archiveName: "",
     });
     vi.mocked(processImageInBrowser).mockClear();
     vi.mocked(saveAs).mockClear();
@@ -331,15 +331,64 @@ describe("MediaWorkspace", () => {
         createItem({ id: "ready-b", name: "ready-b.png", withResult: true }),
       ],
       selectedId: "ready-a",
-      archiveName: "converted-media-results",
+      archiveName: "",
     });
 
     render(<MediaWorkspace />);
 
     fireEvent.click(screen.getByRole("button", { name: "변환 설정" }));
-    fireEvent.change(screen.getByLabelText("ZIP 파일 이름"), {
+    fireEvent.change(within(screen.getByRole("dialog", { name: "변환 설정" })).getByLabelText("결과 zip 이름"), {
       target: { value: "client delivery" },
     });
+
+    fireEvent.click(screen.getByLabelText("ready-a.png 선택"));
+    fireEvent.click(screen.getByLabelText("ready-b.png 선택"));
+    fireEvent.click(screen.getByRole("button", { name: "2개 다운로드" }));
+
+    await waitFor(() => expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), "client delivery.zip"));
+  });
+});
+
+describe("MediaWorkspace - 파일 목록의 결과 zip 이름", () => {
+  it("이름을 비워 두면 안내 문구로 보이는 기본 이름으로 저장해야 한다", async () => {
+    useMediaStore.setState({
+      ...useMediaStore.getInitialState(),
+      items: [
+        createItem({ id: "ready-a", name: "ready-a.png", withResult: true }),
+        createItem({ id: "ready-b", name: "ready-b.png", withResult: true }),
+      ],
+      selectedId: "ready-a",
+    });
+    render(<MediaWorkspace />);
+
+    const input = within(screen.getByTestId("source-queue-card")).getByLabelText("결과 zip 이름");
+
+    expect(input).toHaveValue("");
+    expect(input).toHaveAttribute("placeholder", "converted-media-results");
+
+    fireEvent.click(screen.getByLabelText("ready-a.png 선택"));
+    fireEvent.click(screen.getByLabelText("ready-b.png 선택"));
+    fireEvent.click(screen.getByRole("button", { name: "2개 다운로드" }));
+
+    await waitFor(() => expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), "converted-media-results.zip"));
+  });
+
+  it("파일 목록에서 바꾼 이름이 변환 설정과 다운로드에 함께 쓰여야 한다", async () => {
+    useMediaStore.setState({
+      items: [
+        createItem({ id: "ready-a", name: "ready-a.png", withResult: true }),
+        createItem({ id: "ready-b", name: "ready-b.png", withResult: true }),
+      ],
+      selectedId: "ready-a",
+      archiveName: "",
+    });
+    render(<MediaWorkspace />);
+
+    fireEvent.change(within(screen.getByTestId("source-queue-card")).getByLabelText("결과 zip 이름"), {
+      target: { value: "client delivery" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "변환 설정" }));
+    expect(within(screen.getByRole("dialog", { name: "변환 설정" })).getByLabelText("결과 zip 이름")).toHaveValue("client delivery");
 
     fireEvent.click(screen.getByLabelText("ready-a.png 선택"));
     fireEvent.click(screen.getByLabelText("ready-b.png 선택"));

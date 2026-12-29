@@ -1,7 +1,6 @@
 "use client";
 
 import { DEFAULT_IMAGE_OPTIONS, DEFAULT_VIDEO_OPTIONS } from "@/constants/media";
-import { DEFAULT_ARCHIVE_NAME } from "@/lib/media/archive";
 import { createOutputFilename, DEFAULT_FILENAME_TEMPLATE } from "@/lib/media/filenames";
 import { getMediaFolderKey, LOOSE_MEDIA_GROUP_KEY, renameMediaFolder } from "@/lib/media/folders";
 import { reorderGroupsByKey, reorderItemsById, type ReorderPlacement } from "@/lib/media/reorder";
@@ -21,6 +20,7 @@ type MediaStore = {
   imageOptions: ImageProcessOptions;
   videoOptions: VideoProcessOptions;
   filenameTemplate: string;
+  /** 직접 입력한 결과 zip 이름. 비어 있으면 저장할 때 기본 이름을 씁니다. */
   archiveName: string;
   /** 여러 파일을 한 번에 추가합니다. 하나씩 넣으면 그때마다 폴더와 아래 행이 밀려납니다. */
   addItems: (items: UploadedMedia[]) => void;
@@ -49,7 +49,7 @@ export const useMediaStore = create<MediaStore>((set) => ({
   imageOptions: DEFAULT_IMAGE_OPTIONS,
   videoOptions: DEFAULT_VIDEO_OPTIONS,
   filenameTemplate: DEFAULT_FILENAME_TEMPLATE,
-  archiveName: DEFAULT_ARCHIVE_NAME,
+  archiveName: "",
   addItems: (items) =>
     set((state) => ({
       items: [...state.items, ...items],
