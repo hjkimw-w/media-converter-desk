@@ -413,6 +413,7 @@ describe("BatchFileList", () => {
         selectedId="a"
       />,
     );
+    fireEvent.click(screen.getByRole("button", { name: "그룹 펼치기" }));
 
     expect(screen.getByTestId("media-row-a")).toBeInTheDocument();
     expect(screen.getByTestId("media-row-b")).toBeInTheDocument();
@@ -446,6 +447,7 @@ describe("BatchFileList", () => {
         selectedId="a"
       />,
     );
+    fireEvent.click(screen.getByRole("button", { name: "그룹 펼치기" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 접기" }));
     expect(screen.queryByTestId("media-row-a")).not.toBeInTheDocument();
@@ -547,6 +549,7 @@ describe("BatchFileList", () => {
         selectedId="a"
       />,
     );
+    fireEvent.click(screen.getByRole("button", { name: "그룹 펼치기" }));
 
     expect(screen.getByText("Trip")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Trip 폴더 접기" })).toHaveTextContent("2개 항목");
@@ -575,6 +578,7 @@ describe("BatchFileList", () => {
         selectedId="a"
       />,
     );
+    fireEvent.click(screen.getByRole("button", { name: "그룹 펼치기" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 접기" }));
 
@@ -692,6 +696,7 @@ describe("BatchFileList", () => {
         selectedId="a"
       />,
     );
+    fireEvent.click(screen.getByRole("button", { name: "그룹 펼치기" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 접기" }));
     expect(screen.queryByTestId("media-row-a")).not.toBeInTheDocument();
@@ -1132,11 +1137,52 @@ describe("BatchFileList - 하위 폴더 소제목", () => {
     return { onReorder, onToggleChecked };
   }
 
+  /** 폴더는 접힌 채 추가되므로, 펼친 상태에서 시작하는 테스트가 씁니다. */
+  function renderOpenList(...args: Parameters<typeof renderList>) {
+    const handlers = renderList(...args);
+    fireEvent.click(screen.getByRole("button", { name: "그룹 펼치기" }));
+
+    return handlers;
+  }
+
   const visibleFolders = () => screen.queryAllByRole("group").map((folder) => folder.getAttribute("aria-label"));
   const visibleRows = () => screen.queryAllByRole("listitem").map((row) => row.id.replace("media-row-", ""));
 
+  it("추가한 폴더는 안쪽 폴더 이름까지만 보이고 파일은 접혀 있어야 한다", () => {
+    renderList([...nestedItems, createItem("loose", "loose.png")]);
+
+    expect(visibleFolders()).toEqual(["Trip/Day1", "Trip/Day2", "Trip/Day2/Night"]);
+    // 폴더에 들지 않은 파일은 접을 이유가 없습니다.
+    expect(visibleRows()).toEqual(["loose"]);
+    expect(screen.getByRole("button", { name: "그룹 펼치기" })).toBeInTheDocument();
+  });
+
+  it("펼쳐 둔 폴더가 있을 때 새 폴더를 추가하면 새 폴더만 접혀 있어야 한다", () => {
+    const list = (items: UploadedMedia[]) => (
+      <BatchFileList
+        checkedIds={new Set()}
+        items={items}
+        onDownload={vi.fn()}
+        onRemove={vi.fn()}
+        onRemoveFolder={vi.fn()}
+        onReorder={vi.fn()}
+        onSelect={vi.fn()}
+        onToggleAll={vi.fn()}
+        onToggleChecked={vi.fn()}
+      />
+    );
+    const trip = createItem("a", "a.png", 0, false, "Trip/a.png");
+    const { rerender } = render(list([trip]));
+
+    fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 펼치기" }));
+    rerender(list([trip, createItem("b", "b.png", 0, false, "Work/b.png")]));
+
+    expect(visibleRows()).toEqual(["a"]);
+    expect(screen.getByRole("button", { name: "Work 폴더 펼치기" })).toBeInTheDocument();
+  });
+
   it("하위 폴더가 있을 때 최상위 폴더부터의 경로로 소제목을 보여야 한다", () => {
-    renderList(nestedItems);
+    renderOpenList(nestedItems);
 
     expect(screen.getAllByRole("button", { name: / 그룹 삭제$/ })).toHaveLength(1);
     expect(screen.getByRole("group", { name: "Trip/Day1" })).toHaveTextContent("2개 항목");
@@ -1182,7 +1228,7 @@ describe("BatchFileList - 하위 폴더 소제목", () => {
   });
 
   it("소제목을 접으면 그 하위 폴더의 파일만 숨겨야 한다", () => {
-    renderList(nestedItems);
+    renderOpenList(nestedItems);
     fireEvent.click(screen.getByRole("button", { name: "Trip/Day1 하위 폴더 접기" }));
 
     expect(visibleRows()).toEqual(["cover", "c"]);
@@ -1192,7 +1238,7 @@ describe("BatchFileList - 하위 폴더 소제목", () => {
   });
 
   it("하위 폴더를 접으면 안쪽 폴더까지 함께 숨겨야 한다", () => {
-    renderList(nestedItems);
+    renderOpenList(nestedItems);
     fireEvent.click(screen.getByRole("button", { name: "Trip/Day2 하위 폴더 접기" }));
 
     expect(visibleFolders()).toEqual(["Trip/Day1", "Trip/Day2"]);
@@ -1200,7 +1246,7 @@ describe("BatchFileList - 하위 폴더 소제목", () => {
   });
 
   it("최상위 폴더를 접으면 하위 폴더도 접힌 채 이름은 남아야 한다", () => {
-    renderList(nestedItems);
+    renderOpenList(nestedItems);
     fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 접기" }));
 
     expect(visibleFolders()).toEqual(["Trip/Day1", "Trip/Day2", "Trip/Day2/Night"]);
@@ -1212,14 +1258,14 @@ describe("BatchFileList - 하위 폴더 소제목", () => {
   });
 
   it("최상위 폴더를 접어도 다른 그룹은 그대로 두어야 한다", () => {
-    renderList([...nestedItems, createItem("other", "other.png", 0, false, "Work/Sub/other.png")]);
+    renderOpenList([...nestedItems, createItem("other", "other.png", 0, false, "Work/Sub/other.png")]);
     fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 접기" }));
 
     expect(visibleRows()).toEqual(["other"]);
   });
 
   it("그룹 접기를 누르면 파일만 숨기고 폴더 구조는 남겨야 한다", () => {
-    renderList(nestedItems);
+    renderOpenList(nestedItems);
     fireEvent.click(screen.getByRole("button", { name: "그룹 접기" }));
 
     expect(visibleFolders()).toEqual(["Trip/Day1", "Trip/Day2", "Trip/Day2/Night"]);
@@ -1227,7 +1273,7 @@ describe("BatchFileList - 하위 폴더 소제목", () => {
   });
 
   it("그룹 접기 뒤 폴더 하나를 펼치면 그 폴더의 파일만 보여야 한다", () => {
-    renderList(nestedItems);
+    renderOpenList(nestedItems);
     fireEvent.click(screen.getByRole("button", { name: "그룹 접기" }));
     fireEvent.click(screen.getByRole("button", { name: "Trip/Day1 하위 폴더 펼치기" }));
     expect(visibleRows()).toEqual(["a", "b"]);
@@ -1250,7 +1296,7 @@ describe("BatchFileList - 하위 폴더 소제목", () => {
   });
 
   it("그룹 접기 후 그룹 펼치기를 하면 접어 둔 하위 폴더도 펼쳐야 한다", () => {
-    renderList(nestedItems);
+    renderOpenList(nestedItems);
     fireEvent.click(screen.getByRole("button", { name: "Trip/Day1 하위 폴더 접기" }));
     fireEvent.click(screen.getByRole("button", { name: "그룹 접기" }));
     expect(visibleRows()).toEqual([]);
@@ -1260,7 +1306,7 @@ describe("BatchFileList - 하위 폴더 소제목", () => {
   });
 
   it("같은 하위 폴더 안에서만 파일을 끌어 옮길 수 있어야 한다", () => {
-    const { onReorder } = renderList(nestedItems);
+    const { onReorder } = renderOpenList(nestedItems);
     const handle = screen.getByLabelText("a.png 순서 변경");
     const dragOver = (rowId: string) => {
       mockElementDragTarget(screen.getByTestId(rowId), { top: 100, height: 40 });
@@ -1277,7 +1323,7 @@ describe("BatchFileList - 하위 폴더 소제목", () => {
   });
 
   it("하위 폴더가 없을 때 소제목을 그리지 않아야 한다", () => {
-    renderList([createItem("a", "a.png", 0, false, "Trip/a.png"), createItem("loose", "loose.png")]);
+    renderOpenList([createItem("a", "a.png", 0, false, "Trip/a.png"), createItem("loose", "loose.png")]);
 
     expect(screen.queryByRole("button", { name: /하위 폴더/ })).not.toBeInTheDocument();
     expect(visibleRows()).toEqual(["a", "loose"]);

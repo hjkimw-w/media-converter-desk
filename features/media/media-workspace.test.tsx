@@ -262,6 +262,26 @@ describe("MediaWorkspace", () => {
     expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({ block: "center", behavior: "smooth" });
   });
 
+  it("오류 안내를 누르면 접힌 폴더를 펼쳐 그 파일을 보여줘야 한다", async () => {
+    const file = new File(["pdf"], "notes.pdf", { type: "application/pdf" });
+    Object.defineProperty(file, "webkitRelativePath", { configurable: true, value: "Trip/Day1/notes.pdf" });
+
+    render(<MediaWorkspace />);
+    fireEvent.change(screen.getByLabelText("파일 추가"), { target: { files: [file] } });
+    const link = await screen.findByRole("button", { name: "notes.pdf 위치로 이동" });
+    const [item] = useMediaStore.getState().items;
+    // 하위 폴더를 직접 접으면 그 안의 폴더 이름까지 숨습니다.
+    fireEvent.click(screen.getByRole("button", { name: "Trip/Day1 하위 폴더 펼치기" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trip/Day1 하위 폴더 접기" }));
+    expect(screen.queryByTestId(`media-row-${item.id}`)).not.toBeInTheDocument();
+    vi.mocked(HTMLElement.prototype.scrollIntoView).mockClear();
+
+    fireEvent.click(link);
+
+    expect(screen.getByTestId(`media-row-${item.id}`)).toBeInTheDocument();
+    expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledOnce();
+  });
+
   it("모바일에서는 실행 바를 화면 아래에 고정하고 목록은 페이지와 함께 스크롤해야 한다", () => {
     useMediaStore.setState({ items: [createItem({ id: "sample", name: "sample.png" })], selectedId: "sample" });
     render(<MediaWorkspace />);

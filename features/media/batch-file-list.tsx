@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { useImperativeHandle, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type Ref } from "react";
+import { flushSync } from "react-dom";
 import type { UploadedMedia } from "@/types/media";
 import { Button } from "@/components/ui/button";
 import { CHECKBOX_BOX_CLASS, Checkbox } from "@/components/ui/checkbox";
@@ -31,13 +32,20 @@ import {
   getMediaSubfolderPath,
   groupItemsBySubfolder,
   groupMediaByFolder,
+  LOOSE_MEDIA_GROUP_KEY,
   type MediaFolderGroup,
 } from "@/lib/media/folders";
 import { formatBytes, formatPercentChange } from "@/lib/media/format";
 import type { ReorderPlacement } from "@/lib/media/reorder";
 import { cn } from "@/lib/utils";
 
+export type BatchFileListHandle = {
+  /** 접힌 폴더 안에 있어도 펼쳐서 그 항목이 보이게 합니다. */
+  revealItem: (id: string) => void;
+};
+
 type BatchFileListProps = {
+  ref?: Ref<BatchFileListHandle>;
   items: UploadedMedia[];
   selectedId?: string;
   checkedIds: Set<string>;
@@ -56,6 +64,7 @@ type BatchFileListProps = {
 };
 
 export function BatchFileList({
+  ref,
   items,
   selectedId,
   checkedIds,
@@ -76,12 +85,26 @@ export function BatchFileList({
   const [itemDropTarget, setItemDropTarget] = useState<DropTarget>();
   const [groupDropTarget, setGroupDropTarget] = useState<DropTarget>();
   const listRef = useRef<HTMLDivElement>(null);
-  const [collapsedFolders, setCollapsedFolders] = useState<CollapsedFolders>(() => new Map());
+  const [folderFolds, setFolderFolds] = useState<FolderFolds>(() => new Map());
   const [editingId, setEditingId] = useState<string>();
   const [editingName, setEditingName] = useState("");
   const [editingFolderKey, setEditingFolderKey] = useState<string>();
   const [editingFolderName, setEditingFolderName] = useState("");
   const folderTintsRef = useRef<ReadonlyMap<string, number>>(new Map());
+
+  useImperativeHandle(ref, () => ({
+    revealItem(id) {
+      const file = items.find((item) => item.id === id)?.file;
+
+      if (!file) {
+        return;
+      }
+
+      // 행이 화면에 들어간 다음에야 그 자리로 스크롤할 수 있습니다.
+      flushSync(() => setFolderFolds((current) => openFoldersTo(file, current)));
+      document.getElementById(`media-row-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    },
+  }));
 
   if (items.length === 0) {
     return (
@@ -113,32 +136,23 @@ export function BatchFileList({
   folderTintsRef.current = folderTints;
 
   const shouldShowGroupHeaders = groups.length > 1 || groups.some((group) => group.isFolder);
-  const areAllGroupsCollapsed = folderKeys.every((key) => collapsedFolders.has(key));
+  const isFolded = (key: string) => getFold(folderFolds, key) !== "open";
+  // 개별 파일은 처음부터 펼쳐져 있으므로, 폴더가 모두 접혀 있으면 다음에 할 일은 펼치기입니다.
+  const areAllGroupsCollapsed = folderKeys.every((key) => key === LOOSE_MEDIA_GROUP_KEY || isFolded(key));
   const toggleAllGroups = () => {
-    // 접을 때 키를 새로 만들어, 사라진 그룹의 잔여 키가 쌓이지 않게 합니다.
-    setCollapsedFolders(new Map(areAllGroupsCollapsed ? [] : folderKeys.map((key) => [key, "files"])));
+    // 새로 만들어, 사라진 그룹의 잔여 키가 쌓이지 않게 합니다.
+    setFolderFolds(new Map(folderKeys.map((key) => [key, areAllGroupsCollapsed ? "open" : "files"])));
   };
   /** 최상위 폴더는 그룹 접기와 똑같이, 안쪽 폴더를 접힌 채로 남기고 한꺼번에 여닫습니다. */
   const toggleGroupCollapsed = (group: { key: string; folderKeys: string[] }) => {
-    setCollapsedFolders((current) => {
-      const next = new Map(current);
-      const isCollapsed = current.has(group.key);
+    setFolderFolds((current) => {
+      const fold = getFold(current, group.key) === "open" ? "files" : "open";
 
-      group.folderKeys.forEach((key) => (isCollapsed ? next.delete(key) : next.set(key, "files")));
-
-      return next;
+      return new Map([...current, ...group.folderKeys.map((key) => [key, fold] as const)]);
     });
   };
   const toggleSubfolderCollapsed = (key: string) => {
-    setCollapsedFolders((current) => {
-      const next = new Map(current);
-
-      if (!next.delete(key)) {
-        next.set(key, "all");
-      }
-
-      return next;
-    });
+    setFolderFolds((current) => new Map(current).set(key, getFold(current, key) === "open" ? "all" : "open"));
   };
   const startRename = (item: UploadedMedia) => {
     setEditingId(item.id);
@@ -260,18 +274,18 @@ export function BatchFileList({
       </div>
       <ListMotion
         className="flex flex-col gap-3 px-2 pb-3 pt-1 [scrollbar-gutter:stable] sm:px-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
-        foldKey={[...collapsedFolders].map((entry) => entry.join(":")).join()}
+        foldKey={[...folderFolds].map((entry) => entry.join(":")).join()}
         layoutKey={items.map((item) => item.id).join()}
         listRef={listRef}
       >
         {groups.map((group) => {
-          const isCollapsed = collapsedFolders.has(group.key);
+          const isCollapsed = isFolded(group.key);
           const kind = group.isFolder ? "폴더" : "그룹";
           const GroupIcon = group.isFolder ? FolderIcon : FilesIcon;
           // 폴더가 하나뿐이면 구분할 대상이 없어 색을 입히지 않습니다.
           const tintHue = topFolderKeys.length > 1 ? folderTints.get(group.key) : undefined;
           const visibleSubfolders = group.subfolders.filter(
-            ({ path }) => !isInsideCollapsedFolder(collapsedFolders, group.key, path),
+            ({ path }) => !isInsideCollapsedFolder(folderFolds, group.key, path),
           );
           const guides = getFolderGuides(visibleSubfolders.map(({ path }) => path));
 
@@ -372,7 +386,7 @@ export function BatchFileList({
                     key={subfolderKey}
                     checkedIds={checkedIds}
                     guide={guides[index]}
-                    isCollapsed={collapsedFolders.has(subfolderKey)}
+                    isCollapsed={isFolded(subfolderKey)}
                     items={subfolder.allItems}
                     label={subfolder.path && `${group.label}/${subfolder.path}`}
                     sectionKey={subfolderKey}
@@ -813,21 +827,39 @@ function SubfolderSection({
 }
 
 /**
- * 접힌 폴더와 접힌 방식. 목록에 없으면 펼쳐진 폴더입니다.
+ * 사용자가 여닫은 폴더의 상태. 여기에 없는 폴더는 방금 추가한 것이라 `files`로 접혀 있습니다.
  * - `all`: 하위 폴더 하나를 접은 상태. 안쪽 폴더까지 숨깁니다.
  * - `files`: 그룹 접기나 최상위 폴더 접기 상태. 구조를 한눈에 보도록 안쪽 폴더 이름은 남깁니다.
  */
-type CollapsedFolders = Map<string, "all" | "files">;
+type FolderFold = "open" | "all" | "files";
+type FolderFolds = ReadonlyMap<string, FolderFold>;
+
+function getFold(folds: FolderFolds, key: string): FolderFold {
+  return folds.get(key) ?? (key === LOOSE_MEDIA_GROUP_KEY ? "open" : "files");
+}
 
 function getFolderKey(groupKey: string, path: string) {
   return path ? `${groupKey}/${path}` : groupKey;
 }
 
 /** 바깥 폴더 중 하나라도 안쪽까지 접혀 있으면 이 폴더는 이름도 보이지 않아야 합니다. */
-function isInsideCollapsedFolder(collapsedFolders: CollapsedFolders, groupKey: string, path: string) {
+function isInsideCollapsedFolder(folds: FolderFolds, groupKey: string, path: string) {
+  return getOuterFolderKeys(groupKey, path).some((key) => folds.get(key) === "all");
+}
+
+function getOuterFolderKeys(groupKey: string, path: string) {
   const names = path.split("/");
 
-  return names.some((_, index) => collapsedFolders.get(getFolderKey(groupKey, names.slice(0, index).join("/"))) === "all");
+  return names.map((_, index) => getFolderKey(groupKey, names.slice(0, index).join("/")));
+}
+
+/** 파일이 든 폴더를 펼치고, 그 폴더의 이름을 숨기던 바깥 폴더는 이름이 보이는 상태로 바꿉니다. */
+function openFoldersTo(file: File, folds: FolderFolds): FolderFolds {
+  const groupKey = getMediaFolderKey(file) ?? LOOSE_MEDIA_GROUP_KEY;
+  const path = getMediaSubfolderPath(file);
+  const hidingKeys = getOuterFolderKeys(groupKey, path).filter((key) => folds.get(key) === "all");
+
+  return new Map([...folds, ...hidingKeys.map((key) => [key, "files"] as const), [getFolderKey(groupKey, path), "open"]]);
 }
 
 /** 하위 폴더는 파일의 실제 경로라 다른 하위 폴더로는 옮겨지지 않습니다. 놓을 수 없는 자리를 걸러냅니다. */

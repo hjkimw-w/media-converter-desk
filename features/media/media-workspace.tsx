@@ -23,7 +23,7 @@ import { PROJECT_NAME } from "@/constants/project";
 import { DownloadPanel } from "@/features/download/download-panel";
 import { ImageSettingsPanel } from "@/features/image/image-settings-panel";
 import { ArchiveNamingPanel } from "@/features/media/archive-naming-panel";
-import { BatchFileList } from "@/features/media/batch-file-list";
+import { BatchFileList, type BatchFileListHandle } from "@/features/media/batch-file-list";
 import { OutputNamingPanel } from "@/features/media/output-naming-panel";
 import { PreviewPanel } from "@/features/media/preview-panel";
 import { QuickPreview } from "@/features/media/quick-preview";
@@ -92,6 +92,7 @@ export function MediaWorkspace() {
   const unsavedCount = useSavedSession();
   const layoutRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLElement>(null);
+  const listRef = useRef<BatchFileListHandle>(null);
   const items = useMediaStore((state) => state.items);
   const selectedId = useMediaStore((state) => state.selectedId);
   const imageOptions = useMediaStore((state) => state.imageOptions);
@@ -234,7 +235,7 @@ export function MediaWorkspace() {
   const scrollToSourceItem = useCallback(
     (id: string) => {
       selectItem(id);
-      document.getElementById(`media-row-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      listRef.current?.revealItem(id);
     },
     [selectItem],
   );
@@ -589,6 +590,7 @@ export function MediaWorkspace() {
                 </dl>
               </div>
               <BatchFileList
+                ref={listRef}
                 checkedIds={checkedIds}
                 items={items}
                 selectedId={selectedId}
