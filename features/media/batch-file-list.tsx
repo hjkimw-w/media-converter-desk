@@ -1,6 +1,6 @@
 "use client";
 
-import { useImperativeHandle, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type Ref } from "react";
+import { useImperativeHandle, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import type { UploadedMedia } from "@/types/media";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,7 @@ import {
 } from "@/lib/media/folders";
 import { formatBytes, formatPercentChange } from "@/lib/media/format";
 import type { ReorderPlacement } from "@/lib/media/reorder";
+import { canAnimate } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type BatchFileListHandle = {
@@ -325,7 +326,7 @@ export function BatchFileList({
               {shouldShowGroupHeaders ? (
                 <div
                   className={cn(
-                    "group/head flex min-h-[52px] items-center [container-type:inline-size] gap-1 rounded-md bg-secondary py-1 pl-3 pr-1 transition-[background-color,box-shadow] duration-150",
+                    "group/head flex min-h-[52px] scroll-mt-2 items-center [container-type:inline-size] gap-1 rounded-md bg-secondary py-1 pl-3 pr-1 transition-[background-color,box-shadow] duration-150",
                     draggingGroupKey === group.key && "bg-link-soft",
                     getDropIndicatorClass(groupDropTarget, group.key),
                   )}
@@ -697,7 +698,10 @@ function RenameButton({ className, label, onClick }: { className: string; label:
   );
 }
 
-/** 폴더 이름 전체가 여닫는 버튼입니다. 화살표만 누르게 하면 손가락으로 맞히기 어렵습니다. */
+/**
+ * 폴더 이름 전체가 여닫는 버튼입니다. 화살표만 누르게 하면 손가락으로 맞히기 어렵습니다.
+ * 열면 그 폴더를 목록 맨 위로 올려, 아래쪽에 있던 폴더도 펼친 파일이 바로 보이게 합니다.
+ */
 function FolderToggle({
   children,
   isCollapsed,
@@ -709,13 +713,24 @@ function FolderToggle({
   label: string;
   onToggle: () => void;
 }) {
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    const header = event.currentTarget.closest("[data-motion-key]");
+
+    // 펼친 내용이 화면에 들어간 다음에야 폴더를 맨 위까지 올릴 자리가 생깁니다.
+    flushSync(onToggle);
+
+    if (isCollapsed) {
+      header?.scrollIntoView({ block: "start", behavior: canAnimate() ? "smooth" : "auto" });
+    }
+  };
+
   return (
     <button
       aria-expanded={!isCollapsed}
       aria-label={`${label} ${isCollapsed ? "펼치기" : "접기"}`}
       className="flex min-h-11 min-w-0 items-center gap-2 rounded-xs pr-1 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring xl:min-h-9"
       type="button"
-      onClick={onToggle}
+      onClick={handleClick}
     >
       <ChevronRightIcon
         className={cn(
@@ -818,7 +833,7 @@ function SubfolderSection({
         />
       ))}
       <div
-        className="relative flex min-h-11 items-center gap-1 rounded-sm bg-secondary/60 pl-3 pr-3 max-sm:ml-[calc(var(--depth)*12px)] xl:min-h-10"
+        className="relative flex min-h-11 scroll-mt-2 items-center gap-1 rounded-sm bg-secondary/60 pl-3 pr-3 max-sm:ml-[calc(var(--depth)*12px)] xl:min-h-10"
         data-motion-key={`folder:${sectionKey}`}
       >
         {guide.isLast ? (

@@ -1,7 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BatchFileList } from "./batch-file-list";
 import type { UploadedMedia } from "@/types/media";
+
+beforeEach(() => {
+  // jsdom에는 스크롤이 없습니다.
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
+});
 
 describe("BatchFileList", () => {
   afterEach(() => {
@@ -1327,6 +1332,34 @@ describe("BatchFileList - 하위 폴더 소제목", () => {
 
     expect(screen.queryByRole("button", { name: /하위 폴더/ })).not.toBeInTheDocument();
     expect(visibleRows()).toEqual(["a", "loose"]);
+  });
+
+  it("폴더를 열면 파일이 펼쳐진 다음 그 폴더로 스크롤해야 한다", () => {
+    renderList(nestedItems);
+    const scrolled: { hasFile: boolean; name: string | null }[] = [];
+
+    vi.mocked(HTMLElement.prototype.scrollIntoView).mockImplementation(function (this: HTMLElement) {
+      scrolled.push({ hasFile: screen.queryByTestId("media-row-a") !== null, name: this.textContent });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Trip/Day1 하위 폴더 펼치기" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 펼치기" }));
+
+    expect(scrolled).toEqual([
+      { hasFile: true, name: expect.stringContaining("Trip/Day1") },
+      { hasFile: true, name: expect.stringMatching(/^Trip4개/) },
+    ]);
+  });
+
+  it("폴더를 접을 때는 보던 자리에 그대로 있어야 한다", () => {
+    renderList(nestedItems);
+    fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 펼치기" }));
+    vi.mocked(HTMLElement.prototype.scrollIntoView).mockClear();
+
+    fireEvent.click(screen.getByRole("button", { name: "Trip/Day1 하위 폴더 접기" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 접기" }));
+
+    expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
   });
 });
 
