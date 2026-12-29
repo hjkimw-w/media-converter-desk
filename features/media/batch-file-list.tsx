@@ -439,7 +439,7 @@ export function BatchFileList({
                           onPointerCancel={cancelItemDrag}
                           className={cn(
                             "group/row relative flex w-full cursor-pointer items-center gap-1 rounded-md py-2 pr-1 transition-[background-color,box-shadow] duration-150 hover:bg-secondary/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-2",
-                            // 최상위 폴더(100%) → 하위 폴더(60%) → 파일 순으로 같은 색이 연해집니다.
+                            // 폴더 줄과 같은 색을 연하게 깔아, 폴더와 그 안의 파일을 구분합니다.
                             group.isFolder && "bg-secondary/35",
                             isUnsupported && "bg-destructive-soft/60",
                             // 모바일에서는 미리보기가 시트로 따로 떠서, 옆 칸과 짝을 보여줄 때만 강조합니다.
@@ -836,7 +836,7 @@ function SubfolderSection({
         />
       ))}
       <div
-        className="relative isolate flex min-h-11 scroll-mt-2 items-center gap-1 rounded-sm bg-secondary/60 pl-3 pr-3 max-sm:ml-[calc(var(--depth)*12px)] xl:min-h-10"
+        className="relative isolate flex min-h-11 scroll-mt-2 items-center gap-1 rounded-sm bg-secondary pl-3 pr-3 max-sm:ml-[calc(var(--depth)*12px)] xl:min-h-10"
         data-motion-key={`folder:${sectionKey}`}
       >
         {guide.isLast ? (
