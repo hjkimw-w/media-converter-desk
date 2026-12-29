@@ -21,10 +21,10 @@ function buildBeforeMetadata(item: UploadedMedia): PreviewMetadataRow[] {
       fileName: item.name,
       fileSize: formatBytesWithExact(item.size),
       format: normalizeFormat(metadata.format) || formatFromNameOrMime(item.name, item.mimeType),
-      mime: item.mimeType || "Unknown",
+      mime: item.mimeType || "알 수 없음",
       dimensions: formatDimensions(metadata.width, metadata.height),
       alpha: formatAlpha(metadata.hasAlpha),
-      change: "Original",
+      change: "원본",
     });
   }
 
@@ -35,12 +35,12 @@ function buildBeforeMetadata(item: UploadedMedia): PreviewMetadataRow[] {
       fileName: item.name,
       fileSize: formatBytesWithExact(item.size),
       format: formatFromNameOrMime(item.name, item.mimeType),
-      mime: item.mimeType || "Unknown",
+      mime: item.mimeType || "알 수 없음",
       dimensions: formatDimensions(metadata.width, metadata.height),
       duration: formatDuration(metadata.duration),
-      fps: metadata.fps ? String(metadata.fps) : "Unknown",
+      fps: metadata.fps ? String(metadata.fps) : "알 수 없음",
       audio: formatAudio(metadata.hasAudio),
-      change: "Original",
+      change: "원본",
     });
   }
 
@@ -57,9 +57,9 @@ function buildAfterMetadata(item: UploadedMedia): PreviewMetadataRow[] {
       fileName: item.result.outputName,
       fileSize: formatBytesWithExact(item.result.size),
       format: formatFromNameOrMime(item.result.outputName, item.result.mimeType),
-      mime: item.result.mimeType || "Unknown",
+      mime: item.result.mimeType || "알 수 없음",
       dimensions: formatDimensions(item.result.width, item.result.height),
-      alpha: "Unknown",
+      alpha: "알 수 없음",
       change: formatPercentChange(item.size, item.result.size),
     });
   }
@@ -70,10 +70,10 @@ function buildAfterMetadata(item: UploadedMedia): PreviewMetadataRow[] {
     fileName: item.result.outputName,
     fileSize: formatBytesWithExact(item.result.size),
     format: formatFromNameOrMime(item.result.outputName, item.result.mimeType),
-    mime: item.result.mimeType || "Unknown",
+    mime: item.result.mimeType || "알 수 없음",
     dimensions: formatDimensions(item.result.width, item.result.height),
     duration: formatDuration(item.result.duration ?? sourceVideoMetadata?.duration),
-    fps: sourceVideoMetadata?.fps ? String(sourceVideoMetadata.fps) : "Unknown",
+    fps: sourceVideoMetadata?.fps ? String(sourceVideoMetadata.fps) : "알 수 없음",
     audio: formatAudio(sourceVideoMetadata?.hasAudio),
     change: formatPercentChange(item.size, item.result.size),
   });
@@ -89,13 +89,13 @@ function buildImageRows(values: {
   change: string;
 }): PreviewMetadataRow[] {
   return [
-    { label: "File Name", value: values.fileName },
-    { label: "File Size", value: values.fileSize },
-    { label: "Format", value: values.format },
+    { label: "파일 이름", value: values.fileName },
+    { label: "용량", value: values.fileSize },
+    { label: "형식", value: values.format },
     { label: "MIME", value: values.mime },
-    { label: "Dimensions", value: values.dimensions },
-    { label: "Alpha", value: values.alpha },
-    { label: "Change", value: values.change },
+    { label: "해상도", value: values.dimensions },
+    { label: "투명도", value: values.alpha },
+    { label: "변화", value: values.change },
   ];
 }
 
@@ -111,15 +111,15 @@ function buildVideoRows(values: {
   change: string;
 }): PreviewMetadataRow[] {
   return [
-    { label: "File Name", value: values.fileName },
-    { label: "File Size", value: values.fileSize },
-    { label: "Format", value: values.format },
+    { label: "파일 이름", value: values.fileName },
+    { label: "용량", value: values.fileSize },
+    { label: "형식", value: values.format },
     { label: "MIME", value: values.mime },
-    { label: "Dimensions", value: values.dimensions },
-    { label: "Duration", value: values.duration },
+    { label: "해상도", value: values.dimensions },
+    { label: "길이", value: values.duration },
     { label: "FPS", value: values.fps },
-    { label: "Audio", value: values.audio },
-    { label: "Change", value: values.change },
+    { label: "오디오", value: values.audio },
+    { label: "변화", value: values.change },
   ];
 }
 
@@ -155,12 +155,12 @@ function buildFallbackRows(item: UploadedMedia): PreviewMetadataRow[] {
       fileName: item.name,
       fileSize: formatBytesWithExact(item.size),
       format: formatFromNameOrMime(item.name, item.mimeType),
-      mime: item.mimeType || "Unknown",
+      mime: item.mimeType || "알 수 없음",
       dimensions: "-",
       duration: "-",
       fps: "-",
       audio: "-",
-      change: "Original",
+      change: "원본",
     });
   }
 
@@ -168,10 +168,10 @@ function buildFallbackRows(item: UploadedMedia): PreviewMetadataRow[] {
     fileName: item.name,
     fileSize: formatBytesWithExact(item.size),
     format: formatFromNameOrMime(item.name, item.mimeType),
-    mime: item.mimeType || "Unknown",
+    mime: item.mimeType || "알 수 없음",
     dimensions: "-",
     alpha: "-",
-    change: "Original",
+    change: "원본",
   });
 }
 
@@ -191,21 +191,21 @@ function formatFromNameOrMime(name?: string, mimeType?: string) {
   const extension = name?.split(".").pop();
   const mimeFormat = mimeType?.split("/").pop();
 
-  return normalizeFormat(extension || mimeFormat) || "Unknown";
+  return normalizeFormat(extension || mimeFormat) || "알 수 없음";
 }
 
 function formatAlpha(hasAlpha?: boolean) {
   if (hasAlpha === undefined) {
-    return "Unknown";
+    return "알 수 없음";
   }
 
-  return hasAlpha ? "Likely" : "No";
+  return hasAlpha ? "있음" : "없음";
 }
 
 function formatAudio(hasAudio?: boolean) {
   if (hasAudio === undefined) {
-    return "Unknown";
+    return "알 수 없음";
   }
 
-  return hasAudio ? "Yes" : "No";
+  return hasAudio ? "있음" : "없음";
 }

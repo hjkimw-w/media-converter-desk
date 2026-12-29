@@ -20,7 +20,7 @@ describe("OutputNamingPanel", () => {
     );
 
     expect(screen.getByText("sample-webp.webp")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Filename template"), {
+    fireEvent.change(screen.getByLabelText("파일 이름 규칙"), {
       target: { value: "export-{index}-{name}" },
     });
     expect(onTemplateChange).toHaveBeenCalledWith("export-{index}-{name}");

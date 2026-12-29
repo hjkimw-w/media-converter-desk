@@ -8,10 +8,10 @@ describe("ArchiveNamingPanel", () => {
 
     render(<ArchiveNamingPanel archiveName="campaign export" onArchiveNameChange={onArchiveNameChange} />);
 
-    expect(screen.getByText("Archive naming")).toBeInTheDocument();
+    expect(screen.getByText("ZIP 이름")).toBeInTheDocument();
     expect(screen.getByText("campaign export.zip")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Archive filename"), {
+    fireEvent.change(screen.getByLabelText("ZIP 파일 이름"), {
       target: { value: "client-delivery" },
     });
 

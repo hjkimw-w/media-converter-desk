@@ -10,7 +10,7 @@ describe("VideoSettingsPanel", () => {
 
     render(<VideoSettingsPanel options={options} onChange={onChange} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Toggle video aspect ratio link" }));
+    fireEvent.click(screen.getByRole("button", { name: "영상 비율 연결" }));
 
     expect(onChange).toHaveBeenCalledWith({
       resize: {
@@ -46,7 +46,7 @@ describe("VideoSettingsPanel - 압축 옵션", () => {
 
     render(<VideoSettingsPanel options={createOptions()} onChange={onChange} />);
 
-    fireEvent.change(screen.getByLabelText("Video codec"), { target: { value: "h265" } });
+    fireEvent.change(screen.getByLabelText("영상 코덱"), { target: { value: "h265" } });
 
     expect(onChange).toHaveBeenCalledWith({ videoCodec: "h265" });
   });
@@ -64,7 +64,7 @@ describe("VideoSettingsPanel - 압축 옵션", () => {
 
     render(<VideoSettingsPanel options={options} onChange={vi.fn()} />);
 
-    expect(screen.queryByLabelText("Audio bitrate kbps")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("오디오 비트레이트 (kbps)")).not.toBeInTheDocument();
   });
 
   it("목표 용량을 입력하면 CRF/Bitrate 입력을 숨겨야 한다", () => {
@@ -72,7 +72,7 @@ describe("VideoSettingsPanel - 압축 옵션", () => {
 
     render(<VideoSettingsPanel options={options} onChange={vi.fn()} />);
 
-    expect(screen.getByLabelText("Video target size KB")).toHaveValue(5120);
+    expect(screen.getByLabelText("영상 목표 용량 (KB)")).toHaveValue(5120);
     expect(screen.queryByLabelText("CRF")).not.toBeInTheDocument();
   });
 });
