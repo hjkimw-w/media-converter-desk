@@ -47,7 +47,7 @@ export function DownloadPanel({
 }: DownloadPanelProps) {
   const isConvertDisabled = conversionCount === 0 || isProcessing;
   const isDownloadDisabled = downloadableCount === 0 || isProcessing;
-  const helperText = getHelperText(selectedCount, downloadableCount, isProcessing);
+  const helperText = getHelperText({ convertedCount, downloadableCount, isProcessing, selectedCount });
   const hasSelection = selectedCount > 0;
   // 파란 버튼은 지금 할 일 하나에만 둡니다. 변환할 것이 남았으면 변환, 다 끝났으면 다운로드입니다.
   const isDownloadNext = conversionCount === 0 && downloadableCount > 0;
@@ -163,7 +163,12 @@ function StatusPill({
   );
 }
 
-function getHelperText(selectedCount: number, downloadableCount: number, isProcessing: boolean) {
+function getHelperText({
+  convertedCount,
+  downloadableCount,
+  isProcessing,
+  selectedCount,
+}: Pick<DownloadPanelProps, "convertedCount" | "downloadableCount" | "isProcessing" | "selectedCount">) {
   if (isProcessing) {
     return "변환하고 있습니다.";
   }
@@ -174,6 +179,11 @@ function getHelperText(selectedCount: number, downloadableCount: number, isProce
 
   if (downloadableCount === 0) {
     return "먼저 선택 항목을 변환하세요.";
+  }
+
+  // 받을 결과가 완료 수보다 많으면, 그 차이는 이전 설정으로 만든 결과입니다.
+  if (downloadableCount > convertedCount) {
+    return "새 설정으로 받으려면 다시 변환하세요.";
   }
 
   return "변환 완료 항목만 다운로드합니다.";

@@ -25,7 +25,7 @@ Run `features/media/media-workspace.test.tsx` as a whole file. Some of its tests
 `app/page.tsx` only renders `features/media/media-workspace.tsx`, which orchestrates everything:
 
 1. `FileUploader` → `validateMediaFile` → one `addItems` call with every chosen file. Metadata is read afterwards, one item at a time, by an effect in `MediaWorkspace`; until then `item.metadata` is undefined. Adding files one by one makes the folders jump on every file. Unsupported files are still added, as `failed` items with error code `unsupported_file_type`, and are excluded from counts and conversion.
-2. `processMediaItem` converts checked items **one at a time**, and skips any that already have a `result`. Changing settings does not invalidate existing results.
+2. `processMediaItem` converts checked items **one at a time**, and skips any whose result was made with the current settings (`result.options`). Changing settings keeps the old result downloadable until the item is converted again.
    - Image: `lib/image/process-image.ts` decodes and resizes on the main thread (the decoder fallback needs the DOM), then `encode-client.ts` sends `ImageData` to `workers/image.worker.ts`.
    - Video: `getBrowserVideoDecision` enforces size/duration limits, then `lib/ffmpeg/client.ts` runs a lazily loaded FFmpeg.wasm singleton. It uses fixed virtual filenames, so runs must not overlap.
 3. Both return a `ProcessResult`. One result downloads as a file, several as a ZIP that keeps folder paths.

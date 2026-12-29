@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_IMAGE_OPTIONS } from "@/constants/media";
 import { MediaWorkspace } from "./media-workspace";
 import { useMediaStore } from "@/stores/media-store";
 import type { UploadedMedia } from "@/types/media";
@@ -400,6 +401,68 @@ describe("MediaWorkspace - 파일 추가", () => {
     await waitFor(() => expect(useMediaStore.getState().items[0].status).toBe("completed"));
     expect(vi.mocked(processImageInBrowser).mock.calls[0][2]).toMatchObject({ width: 640, height: 480 });
     expect(useMediaStore.getState().items[0].metadata).toMatchObject({ width: 640, height: 480 });
+  });
+});
+
+describe("MediaWorkspace - 다시 변환", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    vi.mocked(processImageInBrowser).mockClear();
+    useMediaStore.setState({
+      imageOptions: DEFAULT_IMAGE_OPTIONS,
+      items: [createItem({ id: "a", name: "a.png" })],
+      selectedId: "a",
+    });
+  });
+  afterEach(() => useMediaStore.setState({ imageOptions: DEFAULT_IMAGE_OPTIONS }));
+
+  const changeFormat = (outputFormat: "png" | "webp") =>
+    act(() => useMediaStore.getState().updateImageOptions({ outputFormat }));
+  const convertOnce = async () => {
+    render(<MediaWorkspace />);
+    fireEvent.click(screen.getByLabelText("a.png 선택"));
+    fireEvent.click(screen.getByRole("button", { name: "1개 변환하기" }));
+    await waitFor(() => expect(screen.getByTestId("status-pill-converted")).toHaveTextContent("완료 1"));
+  };
+
+  it("변환한 뒤 형식을 바꾸면 새 형식으로 다시 변환할 수 있어야 한다", async () => {
+    await convertOnce();
+    expect(screen.getByRole("button", { name: "변환하기" })).toBeDisabled();
+
+    changeFormat("png");
+    expect(screen.getByTestId("status-pill-pending")).toHaveTextContent("대기 1");
+    // 다시 변환하기 전에도 이전 결과는 받을 수 있어야 합니다.
+    expect(screen.getByRole("button", { name: "1개 다운로드" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "1개 변환하기" }));
+
+    await waitFor(() => expect(screen.getByTestId("status-pill-converted")).toHaveTextContent("완료 1"));
+    expect(vi.mocked(processImageInBrowser).mock.calls.map(([, options]) => options.outputFormat)).toEqual(["webp", "png"]);
+    expect(screen.getByRole("button", { name: "변환하기" })).toBeDisabled();
+  });
+
+  it("바꾼 설정을 되돌리면 이미 있는 결과를 다시 변환하지 않아야 한다", async () => {
+    await convertOnce();
+    changeFormat("png");
+    changeFormat("webp");
+
+    expect(screen.getByRole("button", { name: "변환하기" })).toBeDisabled();
+    expect(screen.getByTestId("status-pill-converted")).toHaveTextContent("완료 1");
+  });
+
+  it("다시 변환하다 실패하면 이전 결과는 남기고 실패를 알려야 한다", async () => {
+    await convertOnce();
+    changeFormat("png");
+    vi.mocked(processImageInBrowser).mockRejectedValueOnce(new Error("encode"));
+    fireEvent.click(screen.getByRole("button", { name: "1개 변환하기" }));
+
+    await waitFor(() => expect(screen.getByTestId("status-pill-failed")).toHaveTextContent("실패 1"));
+    expect(screen.getByTestId("media-status-a")).toHaveTextContent("이미지 변환에 실패했습니다.");
+    expect(screen.getByRole("button", { name: "1개 다운로드" })).toBeEnabled();
+
+    // 원래 형식으로 되돌려도 실패한 파일은 다시 시도할 수 있어야 합니다.
+    changeFormat("webp");
+    expect(screen.getByRole("button", { name: "1개 변환하기" })).toBeEnabled();
   });
 });
 

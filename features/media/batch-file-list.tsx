@@ -569,6 +569,16 @@ function RowStatus({ item, isBusy }: { item: UploadedMedia; isBusy: boolean }) {
 }
 
 function RowSummary({ item }: { item: UploadedMedia }) {
+  // 다시 변환하다 실패하면 이전 결과가 남아 있어도 실패를 먼저 알립니다.
+  if (item.error) {
+    return (
+      <p className="flex items-start gap-1 text-destructive-deep">
+        <ErrorCircleIcon className="mt-0.5 size-4 shrink-0" />
+        {item.error.message}
+      </p>
+    );
+  }
+
   if (item.result) {
     return (
       // 좁아서 다 들어가지 않으면 줄을 늘리지 않고 뒤쪽 값부터 감춥니다.
@@ -579,15 +589,6 @@ function RowSummary({ item }: { item: UploadedMedia }) {
         </span>
         <span>{formatBytes(item.result.size)}</span>
         <span>{formatPercentChange(item.size, item.result.size)}</span>
-      </p>
-    );
-  }
-
-  if (item.error) {
-    return (
-      <p className="flex items-start gap-1 text-destructive-deep">
-        <ErrorCircleIcon className="mt-0.5 size-4 shrink-0" />
-        {item.error.message}
       </p>
     );
   }

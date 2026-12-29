@@ -67,6 +67,8 @@ export type ProcessResult = {
   savedBytes: number;
   /** 목표 용량 미달, 원본 유지 폴백 등 변환 중 발생한 알림. */
   warnings?: MediaWarning[];
+  /** 이 결과를 만든 변환 설정. 지금 설정과 다르면 다시 변환할 수 있습니다. */
+  options?: ImageProcessOptions | VideoProcessOptions;
 };
 
 export type CompressionMode = "quality" | "targetSize";

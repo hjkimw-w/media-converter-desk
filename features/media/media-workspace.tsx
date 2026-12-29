@@ -132,12 +132,15 @@ export function MediaWorkspace() {
   const totalInputSize = items.reduce((total, item) => total + item.size, 0);
   const totalOutputSize = items.reduce((total, item) => total + (item.result?.size ?? 0), 0);
   const selectedSize = checkedItems.reduce((total, item) => total + item.size, 0);
-  const checkedConvertedCount = checkedItems.filter((item) => item.result).length;
-  const checkedFailedCount = checkedItems.filter((item) => item.status === "failed" && !item.result).length;
-  const checkedPendingCount = checkedItems.filter((item) => !item.result && item.status !== "failed").length;
-  const conversionCount = checkedItems.filter(
-    (item) => !item.result && item.status !== "pending" && item.status !== "processing" && !isUnsupportedMediaItem(item),
-  ).length;
+  const unconvertedItems = checkedItems.filter((item) =>
+    needsConversion(item, item.type === "image" ? imageOptions : videoOptions),
+  );
+  const checkedConvertedCount = checkedItems.length - unconvertedItems.length;
+  const checkedFailedCount = checkedItems.filter((item) => item.status === "failed").length;
+  const checkedPendingCount = unconvertedItems.length - checkedFailedCount;
+  const conversionTargets = unconvertedItems.filter(
+    (item) => item.status !== "pending" && item.status !== "processing" && !isUnsupportedMediaItem(item),
+  );
   const downloadableItems = checkedItems.filter((item): item is UploadedMedia & { result: ProcessResult } => Boolean(item.result));
   const downloadableCount = downloadableItems.length;
   const selectedOutputFormat =
@@ -249,7 +252,7 @@ export function MediaWorkspace() {
             updateProgress(item.id, progress),
           );
           const namedResult = applyOutputFilename(result, item, outputIndex, filenameTemplate);
-          setResult(item.id, namedResult);
+          setResult(item.id, { ...namedResult, options: imageOptions });
           return namedResult;
         }
 
@@ -274,7 +277,7 @@ export function MediaWorkspace() {
           updateProgress(item.id, progress),
         );
         const namedResult = applyOutputFilename(result, item, outputIndex, filenameTemplate);
-        setResult(item.id, namedResult);
+        setResult(item.id, { ...namedResult, options: videoOptions });
         return namedResult;
       } catch (error) {
         setError(item.id, {
@@ -304,19 +307,11 @@ export function MediaWorkspace() {
     [items],
   );
 
-  const convertCheckedItems = useCallback(async () => {
-    if (checkedItems.length === 0) {
-      return;
-    }
-
-    for (const item of checkedItems) {
-      if (item.result || item.status === "pending" || item.status === "processing" || isUnsupportedMediaItem(item)) {
-        continue;
-      }
-
+  const convertCheckedItems = async () => {
+    for (const item of conversionTargets) {
       await processMediaItem(item, items.findIndex((candidate) => candidate.id === item.id) + 1);
     }
-  }, [checkedItems, items, processMediaItem]);
+  };
 
   const downloadCheckedItems = useCallback(async () => {
     if (downloadableItems.length === 0) {
@@ -683,7 +678,7 @@ export function MediaWorkspace() {
             "fixed inset-x-0 bottom-0 z-40 rounded-t-lg shadow-floating md:static md:z-auto md:col-span-2 md:shadow-none xl:col-span-1 xl:col-start-3",
             !hasItems && "max-md:hidden",
           )}
-          conversionCount={conversionCount}
+          conversionCount={conversionTargets.length}
           convertedCount={checkedConvertedCount}
           downloadableCount={downloadableCount}
           failedCount={checkedFailedCount}
@@ -930,6 +925,11 @@ function isLikelyMobile() {
 
 function getFallbackMediaType(file: File): MediaType {
   return file.type.startsWith("video/") ? "video" : "image";
+}
+
+/** 결과가 없거나 실패했거나, 지금과 다른 설정으로 만든 결과만 있는지. */
+function needsConversion({ result, status }: UploadedMedia, options: ProcessResult["options"]) {
+  return status === "failed" || JSON.stringify(result?.options) !== JSON.stringify(options);
 }
 
 function isUnsupportedMediaItem(item: UploadedMedia) {

@@ -3,6 +3,7 @@ import { DEFAULT_IMAGE_OPTIONS, DEFAULT_VIDEO_OPTIONS } from "@/constants/media"
 import { groupMediaByFolder, getMediaSubfolderPath, markFilesAsFolderUpload } from "@/lib/media/folders";
 import type { UploadedMedia } from "@/types/media";
 import { MAX_SAVED_BYTES, createSessionSaver, type SessionState } from "./saved-session";
+import { getResultKey } from "./session-database";
 import { createMemoryDatabase } from "./session-database.fake";
 
 describe("createSessionSaver", () => {
@@ -67,6 +68,22 @@ describe("createSessionSaver", () => {
     expect(database.writes.flatMap(({ blobs }) => blobs)).toHaveLength(1);
     // 진행률은 저장하지 않으므로 마지막 호출은 쓰기 자체가 없어야 합니다.
     expect(database.writes).toHaveLength(2);
+  });
+
+  it("다시 변환한 결과를 저장하지 못하면 이전 이미지에 새 결과의 정보를 붙이지 않아야 한다", async () => {
+    const { database, reload, saver } = setup();
+    const item = createItem("a", { result: createResult("a.webp") });
+    const converted = { ...item, result: createResult("a.png") };
+
+    await saver.save(createState([item]));
+    database.rejectBlob(getResultKey("a"), new DOMException("full", "QuotaExceededError"));
+    await saver.save(createState([converted]));
+    await saver.save(createState([converted], { archiveName: "새 이름" }));
+
+    const [restored] = (await reload())?.items ?? [];
+
+    expect(restored.status).toBe("idle");
+    expect(restored.result).toBeUndefined();
   });
 
   it("항목을 지우면 저장된 파일과 결과도 지워야 한다", async () => {
