@@ -246,7 +246,7 @@ export function BatchFileList({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col [container-type:inline-size]">
       <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 [container-type:inline-size] sm:px-5">
         <p
           aria-live="polite"
@@ -291,8 +291,9 @@ export function BatchFileList({
           ) : null}
         </div>
       </div>
+      {/* 스크롤바 폭은 기기마다 달라, 안쪽 폭을 목록이 아닌 바깥 칸에서 재어 양끝을 위의 요약 칸과 맞춥니다. */}
       <ListMotion
-        className="flex flex-col gap-5 px-2 pb-3 pt-2 [scrollbar-gutter:stable] sm:px-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
+        className="flex flex-col gap-5 pb-3 pl-4 pt-2 [scrollbar-gutter:stable] sm:pl-5 [&>*]:w-[calc(100cqw-2rem)] sm:[&>*]:w-[calc(100cqw-2.5rem)] md:min-h-0 md:flex-1 md:overflow-y-auto"
         foldKey={[...folderFolds].map((entry) => entry.join(":")).join()}
         layoutKey={items.map((item) => item.id).join()}
         listRef={listRef}
