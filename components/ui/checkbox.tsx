@@ -15,13 +15,13 @@ export function Checkbox({ className, ...props }: CheckboxProps) {
       <input
         className={cn(
           CHECKBOX_BOX_CLASS,
-          "peer cursor-pointer appearance-none border-input bg-transparent checked:border-primary checked:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+          "peer cursor-pointer appearance-none border-input bg-transparent checked:border-primary checked:bg-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
         )}
         type="checkbox"
         {...props}
       />
       <CheckIcon
-        className="pointer-events-none absolute inset-0 m-auto size-3.5 scale-50 text-primary-foreground opacity-0 transition-[opacity,transform] duration-150 ease-soft peer-checked:scale-100 peer-checked:opacity-100"
+        className="pointer-events-none absolute inset-0 m-auto size-3.5 scale-50 text-primary-foreground opacity-0 transition-[opacity,scale] duration-150 ease-soft peer-checked:scale-100 peer-checked:opacity-100"
         strokeWidth={3.5}
       />
     </span>

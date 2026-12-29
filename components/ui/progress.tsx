@@ -23,7 +23,7 @@ export const Progress = React.forwardRef<
       {(value ?? 0) < 100 ? (
         <span
           aria-hidden="true"
-          className="absolute inset-0 animate-shimmer bg-gradient-to-r from-transparent via-white/50 to-transparent"
+          className="absolute inset-0 animate-shimmer bg-linear-to-r from-transparent via-white/50 to-transparent"
         />
       ) : null}
     </ProgressPrimitive.Indicator>

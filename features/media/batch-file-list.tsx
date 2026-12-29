@@ -405,7 +405,7 @@ export function BatchFileList({
                           onPointerUp={cancelItemDrag}
                           onPointerCancel={cancelItemDrag}
                           className={cn(
-                            "group/row relative flex w-full cursor-pointer items-center gap-1 rounded-md py-2 pr-1 transition-[background-color,box-shadow] duration-150 hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-2",
+                            "group/row relative flex w-full cursor-pointer items-center gap-1 rounded-md py-2 pr-1 transition-[background-color,box-shadow] duration-150 hover:bg-secondary/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-2",
                             isUnsupported && "bg-destructive-soft/60",
                             // 모바일에서는 미리보기가 시트로 따로 떠서, 옆 칸과 짝을 보여줄 때만 강조합니다.
                             selectedId === item.id && "md:bg-link-soft md:hover:bg-link-soft",
@@ -452,7 +452,7 @@ export function BatchFileList({
                           </button>
                           <button
                             aria-label={`${item.name} 미리보기`}
-                            className="shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="shrink-0 rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                             type="button"
                             onClick={(event) => {
                               event.stopPropagation();
@@ -621,7 +621,7 @@ function NameInput({
     <input
       aria-label={label}
       autoFocus
-      className="h-11 w-full min-w-0 flex-1 rounded-sm bg-card px-3 text-base font-semibold text-ink outline-none ring-2 ring-ring xl:h-9 xl:text-[15px]"
+      className="h-11 w-full min-w-0 flex-1 rounded-sm bg-card px-3 text-base font-semibold text-ink outline-hidden ring-2 ring-ring xl:h-9 xl:text-[15px]"
       value={value}
       onBlur={onCommit}
       onChange={(event) => onChange(event.target.value)}
@@ -648,7 +648,7 @@ function RenameButton({ className, label, onClick }: { className: string; label:
     <button
       aria-label={label}
       className={cn(
-        "relative flex size-7 shrink-0 items-center justify-center rounded-xs text-muted-foreground transition-[background-color,color,opacity] duration-150 before:absolute before:-inset-2 before:content-[''] hover:bg-border hover:text-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)]:opacity-0",
+        "relative flex size-7 shrink-0 items-center justify-center rounded-xs text-muted-foreground transition-[background-color,color,opacity] duration-150 before:absolute before:-inset-2 before:content-[''] hover:bg-border hover:text-ink focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)]:opacity-0",
         className,
       )}
       type="button"
@@ -679,7 +679,7 @@ function FolderToggle({
     <button
       aria-expanded={!isCollapsed}
       aria-label={`${label} ${isCollapsed ? "펼치기" : "접기"}`}
-      className="flex min-h-11 min-w-0 items-center gap-2 rounded-xs pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:min-h-9"
+      className="flex min-h-11 min-w-0 items-center gap-2 rounded-xs pr-1 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring xl:min-h-9"
       type="button"
       onClick={onToggle}
     >
@@ -908,7 +908,7 @@ function GroupDragHandle({
  * 눈에 보이는 크기와 그리드 칸 폭은 그대로라 배치가 흔들리지 않습니다.
  */
 const DRAG_HANDLE_HIT_AREA =
-  "relative flex size-7 shrink-0 touch-none cursor-grab items-center justify-center rounded-xs text-faint transition-colors duration-150 before:absolute before:-inset-2 before:content-[''] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing";
+  "relative flex size-7 shrink-0 touch-none cursor-grab items-center justify-center rounded-xs text-faint transition-colors duration-150 before:absolute before:-inset-2 before:content-[''] hover:text-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing";
 
 /** 놓을 자리. 대상 행/그룹의 위(before)냐 아래(after)냐까지 담습니다. */
 type DropTarget = { key: string; placement: ReorderPlacement };
@@ -995,7 +995,7 @@ function FolderCheckbox({
       aria-label={`${label} 선택`}
       className={cn(
         CHECKBOX_BOX_CLASS,
-        "relative mr-1 before:absolute before:-inset-3 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+        "relative mr-1 before:absolute before:-inset-3 before:content-[''] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
         state === "unchecked" ? "border-input text-transparent" : "border-primary bg-primary text-primary-foreground",
       )}
       role="checkbox"

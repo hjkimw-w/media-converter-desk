@@ -518,7 +518,7 @@ export function MediaWorkspace() {
       <header className="safe-x mx-auto flex h-16 w-full max-w-[1760px] shrink-0 items-center gap-3">
         <BrandMark className="size-9 shrink-0 max-sm:hidden" />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-base font-bold leading-6 text-ink max-[359px]:text-sm sm:text-lg">{PROJECT_NAME}</h1>
+          <h1 className="truncate text-base font-bold leading-6 text-ink max-[359px]:text-sm sm:text-lg sm:leading-7">{PROJECT_NAME}</h1>
           <p className="truncate text-sm leading-5 text-muted-foreground max-lg:hidden">
             이미지와 짧은 영상을 이 기기 안에서 바로 변환합니다.
           </p>
@@ -566,7 +566,7 @@ export function MediaWorkspace() {
                   <p className="min-w-0">
                     <button
                       aria-label={`${error.fileName} 위치로 이동`}
-                      className="break-all rounded-xs text-left font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="break-all rounded-xs text-left font-semibold underline underline-offset-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                       type="button"
                       onClick={() => scrollToSourceItem(error.id)}
                     >
@@ -640,7 +640,7 @@ export function MediaWorkspace() {
           aria-valuemax={MAX_LEFT_PANEL_WIDTH}
           aria-valuemin={MIN_LEFT_PANEL_WIDTH}
           aria-valuenow={leftPanelWidth}
-          className="group hidden touch-none cursor-col-resize items-center justify-center focus-visible:outline-none xl:row-span-2 xl:flex"
+          className="group hidden touch-none cursor-col-resize items-center justify-center focus-visible:outline-hidden xl:row-span-2 xl:flex"
           role="separator"
           tabIndex={0}
           title="끌어서 목록 너비 조절"
@@ -660,7 +660,7 @@ export function MediaWorkspace() {
             // 열 때는 바로 보여야 안쪽으로 포커스를 옮길 수 있고, 닫을 때는 다 내려간 뒤에 숨겨야 합니다.
             isPreviewSheetOpen
               ? "max-md:transition-transform"
-              : "max-md:invisible max-md:translate-y-full max-md:transition-[transform,visibility]",
+              : "max-md:invisible max-md:translate-y-full max-md:transition-[translate,visibility]",
           )}
           data-testid="media-main-panel"
           ref={previewRef}

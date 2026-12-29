@@ -1,4 +1,4 @@
-import type { SVGProps } from "react";
+import type { JSX, SVGProps } from "react";
 
 /*
  * 이 앱 전용 아이콘. 24px 격자에 두 가지 방식으로만 그립니다.

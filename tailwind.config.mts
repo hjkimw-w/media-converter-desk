@@ -8,8 +8,6 @@ const config: Config = {
     "./hooks/**/*.{ts,tsx}",
     "./lib/**/*.{ts,tsx}",
   ],
-  // 터치 화면에서는 손을 뗀 뒤에도 호버 색이 남아, 호버가 되는 기기에만 적용합니다.
-  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       colors: {

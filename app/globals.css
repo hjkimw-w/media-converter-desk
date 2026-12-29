@@ -1,6 +1,5 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@config "../tailwind.config.mts";
 
 @layer base {
   /*
@@ -108,6 +107,10 @@
 
   html {
     -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
   }
 
   body {
@@ -239,14 +242,14 @@
     border-radius: 999px;
     background: #fff;
   }
+}
 
-  /* 노치·홈 막대가 있는 기기에서 내용이 가려지지 않는 여백. 없는 기기에서는 최솟값만 남습니다. */
-  .safe-x {
-    padding-left: max(1rem, env(safe-area-inset-left));
-    padding-right: max(1rem, env(safe-area-inset-right));
-  }
+/* 노치·홈 막대가 있는 기기에서 내용이 가려지지 않는 여백. 없는 기기에서는 최솟값만 남습니다. */
+@utility safe-x {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
 
-  .safe-bottom {
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
-  }
+@utility safe-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }

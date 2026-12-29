@@ -19,7 +19,7 @@ export function Switch({ checked, onCheckedChange, disabled, "aria-label": ariaL
       onClick={() => onCheckedChange(!checked)}
       className={cn(
         // 보이는 높이는 30px이고, ::before로 누르는 영역만 44px까지 넓힙니다.
-        "relative inline-flex h-[30px] w-[50px] shrink-0 items-center rounded-full p-[3px] transition-colors duration-200 ease-soft before:absolute before:-inset-y-[7px] before:inset-x-0 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:opacity-50",
+        "relative inline-flex h-[30px] w-[50px] shrink-0 items-center rounded-full p-[3px] transition-colors duration-200 ease-soft before:absolute before:-inset-y-[7px] before:inset-x-0 before:content-[''] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:opacity-50",
         checked ? "bg-primary" : "bg-input",
       )}
     >
