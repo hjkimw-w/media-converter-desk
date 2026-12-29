@@ -31,6 +31,7 @@ import { FileUploader } from "@/features/upload/file-uploader";
 import { VideoSettingsPanel } from "@/features/video/video-settings-panel";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useModal } from "@/hooks/use-modal";
+import { useSavedSession } from "@/hooks/use-saved-session";
 import { processVideoInBrowser } from "@/lib/ffmpeg/client";
 import { processImageInBrowser } from "@/lib/image/process-image";
 import { createUniqueArchivePath, getArchiveFilename, getZipOutputPath } from "@/lib/media/archive";
@@ -86,6 +87,7 @@ export function MediaWorkspace() {
   const [isGuideOpen, setGuideOpen] = useState(false);
   const [isPreviewOpen, setPreviewOpen] = useState(false);
   const isMobile = useMediaQuery(MOBILE_QUERY);
+  const unsavedCount = useSavedSession();
   const layoutRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLElement>(null);
   const items = useMediaStore((state) => state.items);
@@ -95,7 +97,6 @@ export function MediaWorkspace() {
   const filenameTemplate = useMediaStore((state) => state.filenameTemplate);
   const archiveName = useMediaStore((state) => state.archiveName);
   const addItems = useMediaStore((state) => state.addItems);
-  const clearItems = useMediaStore((state) => state.clearItems);
   const removeItem = useMediaStore((state) => state.removeItem);
   const updateItemName = useMediaStore((state) => state.updateItemName);
   const renameFolderGroup = useMediaStore((state) => state.renameFolderGroup);
@@ -145,8 +146,6 @@ export function MediaWorkspace() {
     leftPanelWidth === undefined ? undefined : ({ "--source-panel-width": `${leftPanelWidth}px` } as CSSProperties);
 
   useModal({ isOpen: isPreviewSheetOpen, containerRef: previewRef, onClose: () => setPreviewOpen(false) });
-
-  useEffect(() => () => clearItems(), [clearItems]);
 
   // 화면을 넓혔다가 다시 좁혔을 때 시트가 저절로 열려 있지 않게 합니다.
   useEffect(() => {
@@ -589,8 +588,18 @@ export function MediaWorkspace() {
                 onRemoveChecked={() => setRemoveCheckedConfirmOpen(true)}
                 onToggleChecked={toggleCheckedItem}
               />
+              {unsavedCount > 0 ? (
+                <p
+                  className="shrink-0 bg-warning-soft px-4 py-2.5 text-[13px] leading-5 text-warning-deep sm:px-5"
+                  role="status"
+                >
+                  파일 {unsavedCount}개는 임시 저장하지 못해, 새로고침하면 목록에서 사라집니다.
+                </p>
+              ) : null}
             </section>
-          ) : null}
+          ) : (
+            <div className="hidden flex-1 rounded-lg bg-card md:restoring:block" />
+          )}
         </aside>
 
         <div

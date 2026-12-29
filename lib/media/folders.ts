@@ -147,6 +147,31 @@ export function markFilesAsFolderUpload(files: File[], identity: { id?: string; 
   return files;
 }
 
+/** `File`에 덧붙여 둔 폴더 정보. 브라우저 저장소에 넣으면 사라지므로 따로 꺼내 저장합니다. */
+export type FolderIdentity = { relativePath?: string; uploadId?: string; uploadLabel?: string };
+
+export function getFolderIdentity(file: File): FolderIdentity {
+  return {
+    relativePath: getFileRelativePath(file),
+    uploadId: getFolderUploadId(file),
+    uploadLabel: getFolderUploadLabel(file),
+  };
+}
+
+export function applyFolderIdentity(file: File, { relativePath, uploadId, uploadLabel }: FolderIdentity) {
+  const metadata = {
+    webkitRelativePath: relativePath,
+    [FOLDER_UPLOAD_ID_PROPERTY]: uploadId,
+    [FOLDER_UPLOAD_LABEL_PROPERTY]: uploadLabel,
+  };
+
+  Object.entries(metadata).forEach(([property, value]) => {
+    if (value) {
+      defineFileMetadata(file, property, value);
+    }
+  });
+}
+
 export function renameMediaFolder(file: File, sourceGroupKey: string, label: string) {
   const nextLabel = sanitizeFolderLabel(label);
 
