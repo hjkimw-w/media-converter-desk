@@ -12,7 +12,7 @@ const MAX_ANIMATED_ROWS = 200;
 type ListMotionProps = {
   children: ReactNode;
   className?: string;
-  listRef: RefObject<HTMLDivElement>;
+  listRef: RefObject<HTMLDivElement | null>;
   /** 화면에 보이는 행의 구성. 이 값이 바뀔 때만 위치를 재고 움직입니다. */
   layoutKey: string;
 };

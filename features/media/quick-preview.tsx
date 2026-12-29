@@ -17,7 +17,7 @@ export function QuickPreview({ item, onOpen }: QuickPreviewProps) {
   return (
     // 가로로 눕힌 휴대폰은 화면이 낮아, 목록이 보이도록 숨깁니다. 행을 누르면 같은 미리보기가 열립니다.
     <button
-      className="flex w-full items-center gap-3 rounded-md bg-secondary p-2 pr-3 text-left transition-transform duration-150 ease-soft active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(max-height:480px)]:hidden"
+      className="flex w-full items-center gap-3 rounded-md bg-secondary p-2 pr-3 text-left transition-transform duration-150 ease-soft active:scale-[0.98] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring [@media(max-height:480px)]:hidden"
       type="button"
       onClick={onOpen}
     >

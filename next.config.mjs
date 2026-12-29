@@ -6,6 +6,9 @@ const projectRoot = dirname(fileURLToPath(import.meta.url));
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   devIndicators: false,
+  // 개발 서버가 직접 관리하는 AGENTS.md에 자체 안내를 덧붙이지 않게 합니다.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   turbopack: {
     root: projectRoot,
   },
