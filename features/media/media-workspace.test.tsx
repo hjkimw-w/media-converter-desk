@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MediaWorkspace } from "./media-workspace";
 import { useMediaStore } from "@/stores/media-store";
@@ -274,11 +275,16 @@ describe("MediaWorkspace", () => {
     render(<MediaWorkspace />);
     const handle = screen.getByRole("separator", { name: "파일 목록 너비 조절" });
 
-    expect(handle).toHaveAttribute("aria-valuenow", "520");
+    expect(handle).toHaveAttribute("aria-valuenow", "640");
     fireEvent.keyDown(handle, { key: "ArrowLeft" });
 
-    expect(handle).toHaveAttribute("aria-valuenow", "504");
-    expect(localStorage.getItem("media-convert-left-panel-width")).toBe("504");
+    expect(handle).toHaveAttribute("aria-valuenow", "624");
+    expect(localStorage.getItem("media-convert-left-panel-width")).toBe("624");
+  });
+
+  it("서버가 만든 첫 화면에는 목록 너비를 못 박지 않아, 저장된 너비가 처음부터 보여야 한다", () => {
+    // 못 박으면 첫 화면은 늘 기본 너비로 그려졌다가 저장된 너비로 움직입니다.
+    expect(renderToString(<MediaWorkspace />)).not.toMatch(/--source-panel-width:\s*\d/);
   });
 
   it("uses the archive filename from settings for multi-result downloads", async () => {
