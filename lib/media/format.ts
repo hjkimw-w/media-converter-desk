@@ -18,7 +18,7 @@ export function formatBytesWithExact(bytes: number) {
 
 export function formatDuration(seconds?: number) {
   if (!Number.isFinite(seconds) || seconds === undefined) {
-    return "Unknown";
+    return "알 수 없음";
   }
 
   const minutes = Math.floor(seconds / 60);
@@ -29,22 +29,22 @@ export function formatDuration(seconds?: number) {
 
 export function formatPercentChange(original: number, result?: number) {
   if (!result || original <= 0) {
-    return "Waiting";
+    return "대기 중";
   }
 
   if (result === original) {
-    return "No size change";
+    return "변화 없음";
   }
 
   if (result > original) {
     const increase = (result / original - 1) * 100;
 
-    return `${increase.toFixed(1)}% larger`;
+    return `${increase.toFixed(1)}% 증가`;
   }
 
   const reduction = (1 - result / original) * 100;
 
-  return `${reduction.toFixed(1)}% smaller`;
+  return `${reduction.toFixed(1)}% 감소`;
 }
 
 function formatWholeNumber(value: number) {

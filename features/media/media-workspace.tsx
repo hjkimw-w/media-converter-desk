@@ -1,23 +1,22 @@
 "use client";
 
-import {
-  CheckCircle2,
-  CheckSquare,
-  Download,
-  FileStack,
-  HardDrive,
-  HelpCircle,
-  ImageIcon,
-  ListChecks,
-  Settings,
-  VideoIcon,
-  X,
-} from "lucide-react";
 import { saveAs } from "file-saver";
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import { Badge } from "@/components/ui/badge";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { BrandMark } from "@/components/ui/graphics";
+import { CloseIcon, ErrorCircleIcon, HelpIcon, ImageIcon, SettingsIcon, VideoIcon } from "@/components/ui/icons";
 import { PROJECT_NAME } from "@/constants/project";
 import { DownloadPanel } from "@/features/download/download-panel";
 import { ImageSettingsPanel } from "@/features/image/image-settings-panel";
@@ -29,6 +28,8 @@ import { OnboardingGuide } from "@/features/onboarding/onboarding-guide";
 import { ThemeToggle } from "@/features/theme/theme-toggle";
 import { FileUploader } from "@/features/upload/file-uploader";
 import { VideoSettingsPanel } from "@/features/video/video-settings-panel";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { useModal } from "@/hooks/use-modal";
 import { processVideoInBrowser } from "@/lib/ffmpeg/client";
 import { processImageInBrowser } from "@/lib/image/process-image";
 import { createUniqueArchivePath, getArchiveFilename, getZipOutputPath } from "@/lib/media/archive";
@@ -39,6 +40,8 @@ import { formatBytes } from "@/lib/media/format";
 import { extractImageMetadata, extractVideoMetadata } from "@/lib/media/metadata";
 import {
   DEFAULT_LEFT_PANEL_WIDTH,
+  MAX_LEFT_PANEL_WIDTH,
+  MIN_LEFT_PANEL_WIDTH,
   clampLeftPanelWidth,
   readStoredInspectorOpen,
   readStoredLeftPanelWidth,
@@ -61,36 +64,9 @@ import type {
   VideoProcessOptions,
 } from "@/types/media";
 
-/**
- * 지표 아이콘 색. 넓은 면이 아니라 아이콘에만 쓰는 작은 accent라
- * "accent를 chrome으로 쓰지 않는다"는 규칙을 지키면서 구분을 살립니다.
- */
-const METRIC_TONE_CLASS: Record<string, string> = {
-  neutral: "text-ink",
-  image: "text-link",
-  video: "text-accent-violet",
-  selected: "text-warning",
-  converted: "text-accent-cyan",
-  inputSize: "text-faint",
-  outputSize: "text-accent-pink",
-};
-
-/** 헤더에서 사용법 안내를 다시 여는 버튼. 모바일·데스크탑 헤더 양쪽에 같은 모양으로 놓입니다. */
-function GuideButton({ onClick }: { onClick: () => void }) {
-  return (
-    <Button
-      aria-label="사용법 보기"
-      className="size-9 shrink-0 p-0"
-      size="icon"
-      title="사용법 보기"
-      type="button"
-      variant="secondary"
-      onClick={onClick}
-    >
-      <HelpCircle aria-hidden="true" />
-    </Button>
-  );
-}
+/** 한 칸(모바일)과 두 칸(태블릿부터)을 가르는 너비. Tailwind의 `md`와 같습니다. */
+const MOBILE_QUERY = "(max-width: 767px)";
+const PANEL_RESIZE_STEP = 16;
 
 type UploadErrorItem = {
   id: string;
@@ -106,6 +82,10 @@ export function MediaWorkspace() {
   const [isRemoveCheckedConfirmOpen, setRemoveCheckedConfirmOpen] = useState(false);
   const [folderKeyPendingRemoval, setFolderKeyPendingRemoval] = useState<string>();
   const [isGuideOpen, setGuideOpen] = useState(false);
+  const [isPreviewOpen, setPreviewOpen] = useState(false);
+  const isMobile = useMediaQuery(MOBILE_QUERY);
+  const layoutRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLElement>(null);
   const items = useMediaStore((state) => state.items);
   const selectedId = useMediaStore((state) => state.selectedId);
   const imageOptions = useMediaStore((state) => state.imageOptions);
@@ -154,9 +134,20 @@ export function MediaWorkspace() {
   const downloadableCount = downloadableItems.length;
   const selectedOutputFormat =
     selectedItem?.type === "image" ? imageOptions.outputFormat : selectedItem?.type === "video" ? videoOptions.outputFormat : undefined;
+  const hasItems = items.length > 0;
+  const isPreviewSheetOpen = isMobile && isPreviewOpen;
   const workspaceStyle = { "--source-panel-width": `${leftPanelWidth}px` } as CSSProperties;
 
+  useModal({ isOpen: isPreviewSheetOpen, containerRef: previewRef, onClose: () => setPreviewOpen(false) });
+
   useEffect(() => () => clearItems(), [clearItems]);
+
+  // 화면을 넓혔다가 다시 좁혔을 때 시트가 저절로 열려 있지 않게 합니다.
+  useEffect(() => {
+    if (!isMobile) {
+      setPreviewOpen(false);
+    }
+  }, [isMobile]);
 
   useEffect(() => {
     try {
@@ -254,6 +245,14 @@ export function MediaWorkspace() {
       setUploadErrors(errors);
     },
     [addItem],
+  );
+
+  const openPreview = useCallback(
+    (id: string) => {
+      selectItem(id);
+      setPreviewOpen(isMobile);
+    },
+    [isMobile, selectItem],
   );
 
   const scrollToSourceItem = useCallback(
@@ -459,33 +458,49 @@ export function MediaWorkspace() {
     }
   }, []);
 
+  const commitLeftPanelWidth = useCallback((width: number) => {
+    setLeftPanelWidth(width);
+    try {
+      writeStoredLeftPanelWidth(window.localStorage, width);
+    } catch {
+      // Width remains in memory when browser storage is unavailable.
+    }
+  }, []);
+
   const startLeftPanelResize = useCallback(
-    (event: ReactPointerEvent<HTMLButtonElement>) => {
+    (event: ReactPointerEvent<HTMLDivElement>) => {
       event.preventDefault();
       let nextWidth = leftPanelWidth;
       const startX = event.clientX;
-      const startWidth = leftPanelWidth;
 
       const handleMove = (moveEvent: PointerEvent) => {
-        nextWidth = clampLeftPanelWidth(startWidth + moveEvent.clientX - startX);
-        setLeftPanelWidth(nextWidth);
+        nextWidth = clampLeftPanelWidth(leftPanelWidth + moveEvent.clientX - startX);
+        // 끄는 동안 상태를 바꾸면 매 프레임 목록과 미리보기가 다시 그려져 손을 따라오지 못합니다.
+        layoutRef.current?.style.setProperty("--source-panel-width", `${nextWidth}px`);
       };
 
-      const handleUp = () => {
-        try {
-          writeStoredLeftPanelWidth(window.localStorage, nextWidth);
-        } catch {
-          // Width remains in memory when browser storage is unavailable.
-        }
+      const handleEnd = () => {
+        commitLeftPanelWidth(nextWidth);
         window.removeEventListener("pointermove", handleMove);
-        window.removeEventListener("pointerup", handleUp);
+        window.removeEventListener("pointerup", handleEnd);
+        window.removeEventListener("pointercancel", handleEnd);
       };
 
       window.addEventListener("pointermove", handleMove);
-      window.addEventListener("pointerup", handleUp);
+      window.addEventListener("pointerup", handleEnd);
+      window.addEventListener("pointercancel", handleEnd);
     },
-    [leftPanelWidth],
+    [commitLeftPanelWidth, leftPanelWidth],
   );
+
+  const resizeLeftPanelByKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const direction = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+
+    if (direction !== 0) {
+      event.preventDefault();
+      commitLeftPanelWidth(clampLeftPanelWidth(leftPanelWidth + direction * PANEL_RESIZE_STEP));
+    }
+  };
 
   /*
    * 최초 접속 안내는 마운트 뒤에 판별합니다. 서버에는 쿠키가 없어
@@ -496,86 +511,99 @@ export function MediaWorkspace() {
   }, []);
 
   return (
-    <main className="min-h-[100svh] bg-background text-foreground xl:h-[100svh] xl:overflow-hidden">
-      <div className="flex min-h-[100svh] flex-col xl:h-full xl:min-h-0">
-        <header className="mesh-gradient shrink-0 border-b border-border bg-card">
-          <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-3 px-3 py-3 lg:px-4 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex min-w-0 items-center gap-4">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-sm border border-primary bg-primary text-primary-foreground">
-                <FileStack aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <h1 className="truncate text-xl font-semibold leading-7 tracking-[-0.4px] text-ink">{PROJECT_NAME}</h1>
-                <p className="hidden truncate text-sm leading-5 text-body md:block">
-                  이미지와 짧은 영상을 로컬에서 변환하고, 서버/AI 처리는 후속 확장 지점으로 분리합니다.
-                </p>
-              </div>
-              <div className="ml-auto flex shrink-0 items-center gap-2 xl:hidden">
-                <GuideButton onClick={() => setGuideOpen(true)} />
-                <ThemeToggle />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-3 xl:min-w-[900px] xl:grid-cols-7 2xl:min-w-[980px]">
-                <Metric icon={FileStack} value={items.length} label="Total" tone="neutral" />
-                <Metric icon={ImageIcon} value={imageCount} label="Images" tone="image" />
-                <Metric icon={VideoIcon} value={videoCount} label="Videos" tone="video" />
-                <Metric icon={CheckSquare} value={checkedItems.length} label="Selected" tone="selected" />
-                <Metric icon={CheckCircle2} value={convertedCount} label="Converted" tone="converted" />
-                <Metric icon={HardDrive} value={formatBytes(totalInputSize)} label="Input Total Size" tone="inputSize" />
-                <Metric icon={Download} value={formatBytes(totalOutputSize)} label="Output Total Size" tone="outputSize" />
-              </div>
-              <div className="hidden shrink-0 items-center gap-2 xl:flex">
-                <GuideButton onClick={() => setGuideOpen(true)} />
-                <ThemeToggle />
-              </div>
-            </div>
-          </div>
-        </header>
-
-        <div
-          className="mx-auto flex w-full max-w-[1760px] flex-1 flex-col gap-3 p-3 lg:p-4 xl:min-h-0 xl:flex-row xl:overflow-hidden"
-          style={workspaceStyle}
-        >
-          <aside
-            data-testid="source-panel"
-            className="flex min-h-0 flex-col gap-3 overflow-hidden xl:h-full xl:min-h-0 xl:shrink-0 xl:basis-[var(--source-panel-width)]"
+    <main className="flex min-h-[100svh] flex-col md:h-[100dvh] md:min-h-[600px]">
+      <header className="safe-x mx-auto flex h-16 w-full max-w-[1760px] shrink-0 items-center gap-3">
+        <BrandMark className="size-9 shrink-0 max-sm:hidden" />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-base font-bold leading-6 text-ink max-[359px]:text-sm sm:text-lg">{PROJECT_NAME}</h1>
+          <p className="truncate text-sm leading-5 text-muted-foreground max-lg:hidden">
+            이미지와 짧은 영상을 이 기기 안에서 바로 변환합니다.
+          </p>
+        </div>
+        {/* 배경 없는 버튼은 아이콘이 화면 가장자리와 줄이 맞도록 남는 여백만큼 당깁니다. */}
+        <div className="-mr-2 flex shrink-0 items-center sm:gap-1">
+          <Button
+            aria-expanded={isInspectorOpen}
+            className="max-sm:w-11 max-sm:px-0"
+            size="sm"
+            title="변환 설정 열기"
+            variant="soft"
+            onClick={isInspectorOpen ? closeInspector : openInspector}
           >
-            <FileUploader onFilesSelected={handleFilesSelected} />
-            {uploadErrors.length > 0 ? (
-              <div className="flex flex-col gap-2 rounded-md border border-destructive/50 bg-secondary p-4">
-                {uploadErrors.map((error) => (
-                  <div key={error.id} className="flex flex-wrap items-center gap-1 text-sm text-destructive">
-                    <Button
-                      aria-label={`Scroll to unsupported file ${error.fileName}`}
-                      className="h-auto min-w-0 px-0 py-0 text-sm font-semibold text-destructive underline-offset-4 hover:underline"
-                      variant="ghost"
+            <SettingsIcon />
+            <span className="max-sm:sr-only">변환 설정</span>
+          </Button>
+          <Button aria-label="사용법 보기" size="icon" title="사용법 보기" variant="ghost" onClick={() => setGuideOpen(true)}>
+            <HelpIcon />
+          </Button>
+          <ThemeToggle />
+        </div>
+      </header>
+
+      <div
+        className={cn(
+          "safe-x mx-auto flex w-full max-w-[1760px] flex-1 flex-col gap-3 md:grid md:min-h-0 md:grid-cols-[minmax(0,52fr)_minmax(0,48fr)] md:grid-rows-[minmax(0,1fr)_auto] md:pb-4",
+          "xl:grid-cols-[var(--source-panel-width)_12px_minmax(0,1fr)] xl:gap-x-0",
+          // 모바일에서는 고정 실행 바에 마지막 파일이 가리지 않도록 그 높이만큼 비웁니다.
+          hasItems ? "pb-[180px]" : "pb-4",
+        )}
+        ref={layoutRef}
+        style={workspaceStyle}
+      >
+        <aside data-testid="source-panel" className="flex min-h-0 min-w-0 flex-col gap-3 xl:row-span-2">
+          <FileUploader isCompact={hasItems} onFilesSelected={handleFilesSelected} />
+          {uploadErrors.length > 0 ? (
+            <div
+              className="flex max-h-40 shrink-0 flex-col overflow-y-auto rounded-md bg-destructive-soft px-4 py-2 text-sm leading-5 text-destructive-deep"
+              role="alert"
+            >
+              {uploadErrors.map((error) => (
+                <div key={error.id} className="flex items-start gap-2 py-1">
+                  <ErrorCircleIcon className="mt-px size-[18px] shrink-0" />
+                  <p className="min-w-0">
+                    <button
+                      aria-label={`${error.fileName} 위치로 이동`}
+                      className="break-all rounded-xs text-left font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      type="button"
                       onClick={() => scrollToSourceItem(error.id)}
                     >
                       {error.fileName}
-                    </Button>
-                    <span className="min-w-0">{error.error.message}</span>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-            <section
-              data-testid="source-queue-card"
-              className="flex h-[min(42svh,360px)] shrink-0 flex-col overflow-hidden rounded-md border border-border bg-card xl:h-auto xl:min-h-0 xl:flex-1"
-            >
-              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border p-3">
-                <div className="min-w-0">
-                  <h2 className="flex items-center gap-2 text-base font-semibold leading-6 text-ink">
-                    <ListChecks aria-hidden="true" className="size-4 shrink-0 text-link" />
-                    Source queue
-                  </h2>
-                  <p className="font-brand-mono text-xs text-muted-foreground">
-                    {formatBytes(totalInputSize)} input · {formatBytes(totalOutputSize)} output
+                    </button>{" "}
+                    {error.error.message}
                   </p>
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-                  <Badge variant="secondary">{items.length} files</Badge>
+              ))}
+            </div>
+          ) : null}
+          {hasItems ? (
+            <section
+              aria-label="파일 목록"
+              data-testid="source-queue-card"
+              className="flex flex-col rounded-lg bg-card md:min-h-0 md:flex-1 md:overflow-hidden"
+            >
+              <div className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pb-1 pt-5 sm:px-5">
+                <h2 className="text-xl font-bold leading-7 text-ink">
+                  파일 목록{" "}
+                  <span className="text-link" data-testid="metric-total">
+                    {items.length}
+                  </span>
+                </h2>
+                <div className="flex flex-wrap items-center gap-x-3 text-[13px] leading-5 text-muted-foreground">
+                  <Metric testId="metric-images">
+                    <ImageIcon className="size-4" />
+                    이미지 {imageCount}
+                  </Metric>
+                  <Metric testId="metric-videos">
+                    <VideoIcon className="size-4" />
+                    영상 {videoCount}
+                  </Metric>
+                  <Metric testId="metric-input-total-size">원본 {formatBytes(totalInputSize)}</Metric>
+                  {convertedCount > 0 ? (
+                    <>
+                      <Metric testId="metric-output-total-size">결과 {formatBytes(totalOutputSize)}</Metric>
+                      <Metric testId="metric-converted">완료 {convertedCount}</Metric>
+                    </>
+                  ) : null}
                 </div>
               </div>
               <BatchFileList
@@ -591,85 +619,100 @@ export function MediaWorkspace() {
                 onRenameFolder={renameFolderGroup}
                 onReorderGroup={reorderGroups}
                 onReorder={reorderItems}
-                onSelect={selectItem}
+                onSelect={openPreview}
                 onToggleAll={toggleAllChecked}
                 onRemoveChecked={() => setRemoveCheckedConfirmOpen(true)}
                 onToggleChecked={toggleCheckedItem}
               />
             </section>
-          </aside>
+          ) : null}
+        </aside>
 
-          <button
-            aria-label="Resize source queue"
-            className="hidden w-2 shrink-0 cursor-col-resize items-center justify-center rounded-sm border border-border bg-secondary text-muted-foreground hover:border-primary hover:text-primary xl:flex"
-            type="button"
-            onPointerDown={startLeftPanelResize}
-          >
-            <span className="h-12 w-px rounded-full bg-current" />
-          </button>
-
-          <section
-            data-testid="media-main-panel"
-            className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-visible pb-[164px] xl:overflow-hidden xl:pb-0"
-          >
-            <PreviewPanel
-              action={
-                /*
-                 * 아이콘만 있던 버튼은 옆의 배지·줌 컨트롤에 묻혀 장식으로 읽혔습니다.
-                 * 라벨을 붙이고, 이 헤더에서 유일한 채워진 버튼으로 두어 주 동작임을 드러냅니다.
-                 */
-                <Button
-                  aria-expanded={isInspectorOpen}
-                  className={cn(
-                    "shrink-0 [&_svg]:transition-transform [&_svg]:duration-300",
-                    isInspectorOpen && "[&_svg]:rotate-90",
-                  )}
-                  size="sm"
-                  title="변환 설정 열기"
-                  onClick={isInspectorOpen ? closeInspector : openInspector}
-                >
-                  <Settings aria-hidden="true" />
-                  Settings
-                </Button>
-              }
-              item={selectedItem}
-            />
-            <DownloadPanel
-              className="fixed inset-x-3 bottom-3 z-40 shadow-2xl xl:static xl:inset-auto xl:z-auto xl:shadow-none"
-              conversionCount={conversionCount}
-              convertedCount={checkedConvertedCount}
-              downloadableCount={downloadableCount}
-              failedCount={checkedFailedCount}
-              isProcessing={Boolean(isProcessing)}
-              pendingCount={checkedPendingCount}
-              selectedCount={checkedItems.length}
-              selectedSize={selectedSize}
-              onConvertSelected={() => {
-                void convertCheckedItems();
-              }}
-              onDownloadSelected={() => {
-                void downloadCheckedItems();
-              }}
-            />
-          </section>
-          <InspectorDrawer
-            checkedCount={checkedItems.length}
-            isOpen={isInspectorOpen}
-            outputFormat={selectedOutputFormat}
-            selectedItem={selectedItem}
-            archiveName={archiveName}
-            filenameTemplate={filenameTemplate}
-            imageOptions={imageOptions}
-            videoOptions={videoOptions}
-            onApplyTemplate={applyTemplateToCheckedResults}
-            onClose={closeInspector}
-            onFilenameTemplateChange={updateFilenameTemplate}
-            onArchiveNameChange={updateArchiveName}
-            onImageOptionsChange={updateImageOptions}
-            onVideoOptionsChange={updateVideoOptions}
-          />
+        <div
+          aria-label="파일 목록 너비 조절"
+          aria-orientation="vertical"
+          aria-valuemax={MAX_LEFT_PANEL_WIDTH}
+          aria-valuemin={MIN_LEFT_PANEL_WIDTH}
+          aria-valuenow={leftPanelWidth}
+          className="group hidden touch-none cursor-col-resize items-center justify-center focus-visible:outline-none xl:row-span-2 xl:flex"
+          role="separator"
+          tabIndex={0}
+          title="끌어서 목록 너비 조절"
+          onKeyDown={resizeLeftPanelByKey}
+          onPointerDown={startLeftPanelResize}
+        >
+          <span className="h-12 w-1 rounded-full bg-input/60 transition-colors duration-150 group-hover:bg-link group-focus-visible:bg-link group-focus-visible:ring-2 group-focus-visible:ring-ring group-active:bg-link" />
         </div>
+
+        {isPreviewSheetOpen ? (
+          <div aria-hidden="true" className="scrim fixed inset-0 z-[45] animate-fade" onClick={() => setPreviewOpen(false)} />
+        ) : null}
+        <section
+          {...(isPreviewSheetOpen ? { "aria-label": "미리보기", "aria-modal": true, role: "dialog" } : {})}
+          className={cn(
+            "flex min-h-0 min-w-0 flex-col ease-soft max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-50 max-md:h-[92dvh] max-md:duration-300",
+            // 열 때는 바로 보여야 안쪽으로 포커스를 옮길 수 있고, 닫을 때는 다 내려간 뒤에 숨겨야 합니다.
+            isPreviewSheetOpen
+              ? "max-md:transition-transform"
+              : "max-md:invisible max-md:translate-y-full max-md:transition-[transform,visibility]",
+          )}
+          data-testid="media-main-panel"
+          ref={previewRef}
+        >
+          <PreviewPanel
+            action={
+              <Button
+                aria-label="미리보기 닫기"
+                className="-mr-2 -mt-2 md:hidden"
+                size="icon"
+                variant="ghost"
+                onClick={() => setPreviewOpen(false)}
+              >
+                <CloseIcon />
+              </Button>
+            }
+            item={selectedItem}
+          />
+        </section>
+
+        <DownloadPanel
+          className={cn(
+            "fixed inset-x-0 bottom-0 z-40 rounded-t-lg shadow-floating md:static md:z-auto md:col-span-2 md:shadow-none xl:col-span-1 xl:col-start-3",
+            !hasItems && "max-md:hidden",
+          )}
+          conversionCount={conversionCount}
+          convertedCount={checkedConvertedCount}
+          downloadableCount={downloadableCount}
+          failedCount={checkedFailedCount}
+          isProcessing={Boolean(isProcessing)}
+          pendingCount={checkedPendingCount}
+          selectedCount={checkedItems.length}
+          selectedSize={selectedSize}
+          onConvertSelected={() => {
+            void convertCheckedItems();
+          }}
+          onDownloadSelected={() => {
+            void downloadCheckedItems();
+          }}
+        />
       </div>
+
+      <InspectorDrawer
+        checkedCount={checkedItems.length}
+        isOpen={isInspectorOpen}
+        outputFormat={selectedOutputFormat}
+        selectedItem={selectedItem}
+        archiveName={archiveName}
+        filenameTemplate={filenameTemplate}
+        imageOptions={imageOptions}
+        videoOptions={videoOptions}
+        onApplyTemplate={applyTemplateToCheckedResults}
+        onClose={closeInspector}
+        onFilenameTemplateChange={updateFilenameTemplate}
+        onArchiveNameChange={updateArchiveName}
+        onImageOptionsChange={updateImageOptions}
+        onVideoOptionsChange={updateVideoOptions}
+      />
 
       <ConfirmDialog
         confirmLabel={`${checkedItems.length}개 삭제`}
@@ -696,44 +739,20 @@ export function MediaWorkspace() {
   );
 }
 
-function Metric({
-  icon: Icon,
-  value,
-  label,
-  tone,
-}: {
-  icon: typeof FileStack;
-  value: number | string;
-  label: string;
-  tone: "neutral" | "image" | "video" | "selected" | "converted" | "inputSize" | "outputSize";
-}) {
-  const testId = `metric-${label.toLowerCase().replace(/\s+/g, "-")}`;
-
+function Metric({ children, testId }: { children: ReactNode; testId: string }) {
   return (
-    <div
-      data-testid={testId}
-      className={cn(
-        "flex min-w-0 items-center gap-2 rounded-md border border-border bg-secondary px-2 py-1.5 transition-colors duration-150 hover:border-foreground/25",
-      )}
-    >
-      <div
-        className={cn(
-          "hidden size-7 shrink-0 items-center justify-center rounded-sm border border-border bg-background transition-colors duration-150 sm:flex",
-          METRIC_TONE_CLASS[tone],
-        )}
-      >
-        <Icon aria-hidden="true" />
-      </div>
-      <div className="min-w-0">
-        <p className="font-brand-mono truncate text-base font-semibold leading-5 text-ink">{value}</p>
-        <p className="truncate text-xs text-muted-foreground" title={label}>
-          {label}
-        </p>
-      </div>
-    </div>
+    <span className="inline-flex items-center gap-1 whitespace-nowrap" data-testid={testId}>
+      {children}
+    </span>
   );
 }
 
+const INSPECTOR_DESCRIPTIONS: Record<MediaType, string> = {
+  image: "추가한 이미지 전체에 적용됩니다.",
+  video: "추가한 영상 전체에 적용됩니다.",
+};
+
+/** 변환 설정 창. 모바일에서는 아래에서, 넓은 화면에서는 오른쪽에서 나옵니다. */
 function InspectorDrawer({
   isOpen,
   selectedItem,
@@ -765,43 +784,52 @@ function InspectorDrawer({
   onImageOptionsChange: (options: Partial<ImageProcessOptions>) => void;
   onVideoOptionsChange: (options: Partial<VideoProcessOptions>) => void;
 }) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLElement>(null);
+
+  useModal({ isOpen, containerRef: panelRef, onClose });
+
   return (
     <div
-      aria-hidden={!isOpen}
       data-state={isOpen ? "open" : "closed"}
       data-testid="settings-drawer"
       className={cn(
-        "fixed inset-0 z-50 transition-opacity duration-200 ease-out",
-        isOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
+        "fixed inset-0 z-[55] duration-300 ease-soft",
+        // 여는 순간 보여야 포커스를 옮길 수 있습니다. 닫을 때만 다 내려간 뒤 숨깁니다.
+        isOpen ? "transition-none" : "pointer-events-none invisible transition-[visibility]",
       )}
     >
-      <button
-        aria-label="Close settings overlay"
-        className="scrim absolute inset-0 transition-opacity duration-200"
-        type="button"
+      <div
+        aria-hidden="true"
+        className={cn("scrim absolute inset-0 transition-opacity duration-200", !isOpen && "opacity-0")}
         onClick={onClose}
       />
       <aside
+        aria-labelledby={titleId}
+        aria-modal={isOpen}
         className={cn(
-          "absolute inset-y-0 right-0 flex w-full max-w-[420px] flex-col border-l border-border bg-card shadow-2xl transition-transform duration-300 ease-out sm:w-[420px]",
-          isOpen ? "translate-x-0" : "translate-x-full",
+          "absolute flex flex-col bg-card shadow-floating transition-transform duration-300 ease-soft max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[92dvh] max-md:rounded-t-lg md:inset-y-0 md:right-0 md:w-[440px] md:rounded-l-lg",
+          !isOpen && "max-md:translate-y-full md:translate-x-full",
         )}
+        ref={panelRef}
+        role="dialog"
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border p-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-4 pt-6">
           <div className="min-w-0">
-            <h2 className="flex items-center gap-2 text-base font-semibold leading-6 text-ink">
-              <Settings aria-hidden="true" className="size-4 shrink-0 text-link" />
-              Settings
+            <h2 className="text-xl font-bold leading-7 text-ink" id={titleId}>
+              변환 설정
             </h2>
-            <p className="truncate text-sm leading-5 text-muted-foreground">
-              {selectedItem ? selectedItem.name : "큐에서 항목을 선택하면 설정이 활성화됩니다."}
+            <p className="mt-0.5 text-sm leading-5 text-muted-foreground">
+              {selectedItem
+                ? INSPECTOR_DESCRIPTIONS[selectedItem.type]
+                : "파일을 추가하면 형식과 크기도 정할 수 있습니다."}
             </p>
           </div>
-          <Button aria-label="Close settings" size="icon" variant="ghost" onClick={onClose}>
-            <X data-icon="inline-start" />
+          <Button aria-label="설정 닫기" className="-mr-2 -mt-2" size="icon" variant="ghost" onClick={onClose}>
+            <CloseIcon />
           </Button>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        <div className="safe-bottom flex min-h-0 flex-1 flex-col gap-10 overflow-y-auto overscroll-contain px-5 pt-1">
           {selectedItem?.type === "image" ? <ImageSettingsPanel options={imageOptions} onChange={onImageOptionsChange} /> : null}
           {selectedItem?.type === "video" ? <VideoSettingsPanel options={videoOptions} onChange={onVideoOptionsChange} /> : null}
           <OutputNamingPanel
@@ -813,11 +841,6 @@ function InspectorDrawer({
             onTemplateChange={onFilenameTemplateChange}
           />
           <ArchiveNamingPanel archiveName={archiveName} onArchiveNameChange={onArchiveNameChange} />
-          {!selectedItem ? (
-            <div className="flex min-h-36 items-center justify-center rounded-md border border-dashed hairline-dashed bg-secondary/40 p-4 text-center text-sm leading-6 text-muted-foreground">
-              파일을 선택하면 이미지/영상 변환 설정이 여기에 표시됩니다.
-            </div>
-          ) : null}
         </div>
       </aside>
     </div>
