@@ -202,8 +202,12 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
       data-testid="preview-panel"
       className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-card [container-type:inline-size] max-md:rounded-b-none"
     >
-      <div className="flex shrink-0 flex-col gap-x-4 gap-y-3 px-4 pt-4 sm:px-5 [@container_(min-width:600px)]:flex-row [@container_(min-width:600px)]:items-center">
-        <div className="flex min-w-0 flex-1 items-start gap-2">
+      {/*
+        줄을 나눌지는 값 길이가 아닌 정해 둔 폭으로 정해, 설정이나 파일을 바꿔도 미리보기가 움직이지 않게 합니다.
+        넓으면 모두 한 줄, 중간이면 설정과 확대 조절을 제목 아래에, 좁으면 그 둘도 나눕니다.
+      */}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 px-4 pt-4 sm:px-5 md:@min-[680px]:flex-nowrap">
+        <div className="flex min-w-0 flex-[1_1_100%] items-start gap-2 md:@min-[680px]:flex-1">
           <div className="min-w-0 flex-1">
             {/* 전체 이름은 아래 표에 있으므로 한 줄로 고정해, 파일을 바꿔도 미리보기 위치가 그대로이게 합니다. */}
             <h2 className="truncate text-lg font-bold leading-6 text-ink" title={item.name}>
@@ -222,8 +226,7 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
           </div>
           {action}
         </div>
-        {/* 줄을 나눌지는 값 길이가 아닌 정해 둔 폭으로 정합니다. 넓으면 한 줄, 좁으면 두 줄로 꽉 채웁니다. */}
-        <div className="flex shrink-0 flex-wrap gap-2 [@container_(min-width:600px)]:[&>*]:flex-none">
+        <div className="contents gap-2 @min-[460px]:flex @min-[460px]:w-full md:@min-[680px]:w-auto md:@min-[680px]:[&>*]:flex-none">
           {settings ? <SettingsSummaryList settings={settings} /> : null}
           <PreviewZoomControls
             zoom={Math.round(zoom)}
@@ -237,17 +240,14 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
         </div>
       </div>
 
-      {/*
-        폭을 패널 기준으로 정해, 스크롤바가 생겨도 오른쪽 여백에만 놓이고 내용은 좁아지지 않습니다.
-        위 여백은 머리글이 아닌 여기에 두어야 제목 줄보다 큰 다운로드 버튼이 경계에서 잘리지 않습니다.
-      */}
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden overscroll-contain pb-5 pl-4 pt-3 sm:pl-5 [&>*]:w-[calc(100cqw-2rem)] sm:[&>*]:w-[calc(100cqw-2.5rem)]">
-        {/* 미리보기와 표가 칸을 먼저 다 채워, 변환 뒤에 알림이 생겨도 크기와 위치가 그대로입니다. */}
-        <div className="flex min-h-full shrink-0 flex-col gap-5">
+      {/* 폭을 패널 기준으로 정해, 스크롤바가 생겨도 오른쪽 여백에만 놓이고 내용은 좁아지지 않습니다. */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pb-5 pl-4 pt-3 sm:pl-5 [&>*]:w-[calc(100cqw-2rem)] sm:[&>*]:w-[calc(100cqw-2.5rem)]">
+        {/* 이미지가 표와 알림을 뺀 나머지 높이만 쓰게 해, 아래 내용이 화면 밖으로 밀리지 않게 합니다. */}
+        <div className="flex min-h-full shrink-0 flex-col">
           {/* basis는 0%가 아니라 0이어야 합니다. 바깥 높이가 정해져 있지 않으면 0%는 내용 크기로 풀려, 세로로 긴 이미지가 칸을 늘립니다. */}
           <div
             data-testid="preview-panes"
-            className="grid shrink-0 gap-4 md:min-h-[440px] md:grow md:basis-0 md:auto-rows-fr xl:min-h-[240px] xl:grid-cols-2"
+            className="grid shrink-0 gap-4 md:min-h-[300px] md:grow md:basis-0 md:auto-rows-fr md:landscape:min-h-[180px] md:landscape:grid-cols-2 xl:min-h-[180px] xl:grid-cols-2"
           >
             <PreviewPane testId="original" title="원본">
               <MediaPreview item={item} src={item.objectUrl} zoom={zoom} onFrameRef={setOriginalFrame} onPanChange={syncPreviewPan} />
@@ -271,16 +271,14 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
               title="결과"
             >
               {item.result ? (
-                <div key={item.result.objectUrl} className="flex min-h-0 flex-1 animate-rise flex-col">
-                  <MediaPreview
-                    item={item}
-                    src={item.result.objectUrl}
-                    resultMimeType={item.result.mimeType}
-                    zoom={zoom}
-                    onFrameRef={setResultFrame}
-                    onPanChange={syncPreviewPan}
-                  />
-                </div>
+                <MediaPreview
+                  item={item}
+                  src={item.result.objectUrl}
+                  resultMimeType={item.result.mimeType}
+                  zoom={zoom}
+                  onFrameRef={setResultFrame}
+                  onPanChange={syncPreviewPan}
+                />
               ) : (
                 <div
                   className={`${PREVIEW_FRAME_CLASS} flex-col items-center justify-center gap-3 p-6 text-center text-[15px] text-muted-foreground`}
@@ -304,9 +302,9 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
               )}
             </PreviewPane>
           </div>
+          <ConversionWarnings warnings={item.result?.warnings} />
           <MetadataTable after={metadata.after} before={metadata.before} hasResult={Boolean(item.result)} />
         </div>
-        <ConversionWarnings warnings={item.result?.warnings} />
       </div>
     </section>
   );
@@ -356,26 +354,20 @@ function ConversionError({ error }: { error: ApiError }) {
   );
 }
 
-/** 변환은 성공했지만 사용자가 알아야 할 결과(목표 용량 미달, 원본 유지 등)를 보여줍니다. */
-function ConversionWarnings({ warnings }: { warnings?: MediaWarning[] }) {
-  if (!warnings || warnings.length === 0) {
-    return null;
-  }
-
+/**
+ * 변환은 성공했지만 사용자가 알아야 할 결과(목표 용량 미달, 원본 유지 등)를 보여줍니다.
+ * 알림이 없어도 들어갈 높이(좁은 패널은 두 줄)를 비워 두어, 파일을 바꾸거나 변환이 끝나도 이미지 크기가 그대로이게 합니다.
+ */
+function ConversionWarnings({ warnings = [] }: { warnings?: MediaWarning[] }) {
   return (
-    // 아래에 붙여 두면 스크롤하지 않아도 바로 보이고, 끝까지 내리면 가려진 내용도 모두 볼 수 있습니다.
-    // 위쪽을 서서히 가려 내용이 아래로 이어진다는 것을 보여줍니다.
-    <ul className="sticky -bottom-5 -mb-5 flex shrink-0 animate-rise flex-col gap-2 bg-card pb-5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-5 before:h-5 before:bg-linear-to-t before:from-card">
+    <div className="mb-3 mt-2 shrink-0 text-[13px] font-medium leading-5 text-warning-deep md:min-h-10 md:@min-[460px]:min-h-5">
       {warnings.map((warning) => (
-        <li
-          key={warning.code}
-          className="flex gap-2 rounded-md bg-warning-soft p-4 text-sm leading-5 text-warning-deep"
-        >
-          <WarningIcon className="mt-px size-[18px] shrink-0" />
+        <p key={warning.code} className="flex gap-1.5">
+          <WarningIcon className="mt-0.5 size-4 shrink-0" />
           {warning.message}
-        </li>
+        </p>
       ))}
-    </ul>
+    </div>
   );
 }
 
@@ -433,7 +425,7 @@ function PreviewZoomControls({
   };
 
   return (
-    <div aria-label="미리보기 확대" className="flex flex-[1_0_290px] items-center justify-between rounded-sm bg-secondary" role="group">
+    <div aria-label="미리보기 확대" className="flex min-w-0 flex-[1_1_290px] items-center justify-between rounded-sm bg-secondary/60" role="group">
       <Button aria-label="화면에 맞추기" className={ZOOM_BUTTON_CLASS} size="icon" title="화면에 맞추기" variant="ghost" onClick={onFit}>
         <FitScreenIcon />
       </Button>
@@ -460,7 +452,7 @@ function PreviewZoomControls({
         <MinusIcon />
       </Button>
       {/* 숫자와 %가 한 칸으로 보이므로 포커스 테두리도 둘을 함께 감쌉니다. */}
-      <label className="flex h-9 w-16 cursor-text items-center justify-center rounded-xs text-base font-semibold text-ink transition-shadow duration-150 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring xl:h-8 xl:w-14 xl:text-sm">
+      <label className="flex h-9 w-16 shrink-0 cursor-text items-center justify-center rounded-xs text-base font-semibold text-ink transition-shadow duration-150 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring xl:h-8 xl:w-14 xl:text-sm">
         <Input
           aria-label="확대 비율"
           className="h-full w-auto rounded-none bg-transparent px-0 text-right text-[length:inherit] font-semibold focus-visible:ring-0 xl:h-full xl:text-[length:inherit]"
@@ -511,7 +503,8 @@ function PreviewZoomControls({
   );
 }
 
-const ZOOM_BUTTON_CLASS = "hover:bg-border xl:size-9";
+/** 설정 요약과 한 줄에 놓을 폭이 모자라면 버튼 폭만 조금 줄입니다. */
+const ZOOM_BUTTON_CLASS = "min-w-0 shrink hover:bg-border xl:size-9";
 
 function PreviewPane({
   title,
@@ -671,26 +664,27 @@ function MetadataTable({
     <table aria-label="원본과 결과 파일 정보" className="w-full shrink-0 table-fixed text-left text-sm leading-5">
       <thead className="text-[13px]">
         <tr>
-          <th className="w-[72px] pb-2 font-medium text-muted-foreground" scope="col">
+          <th className="w-[72px] pb-2 font-semibold text-ink" scope="col">
             항목
           </th>
           <th className="pb-2 pr-3 font-semibold text-body" scope="col">
             원본
           </th>
-          <th className="pb-2 font-bold text-link" scope="col">
+          <th className="pb-2 font-semibold text-link" scope="col">
             결과
           </th>
         </tr>
       </thead>
-      <tbody>
+      {/* 화면이 낮으면 줄 간격을 줄여, 표가 이미지 자리를 뺏거나 아래로 잘리지 않게 합니다. */}
+      <tbody className="[--row-gap:4px] md:[@media(max-height:800px)]:[--row-gap:2px]">
         {before.map((row, index) => (
           <tr key={row.label} className="align-top">
-            <th className="py-1 text-[13px] font-medium text-muted-foreground" scope="row">
+            <th className="py-(--row-gap) text-[13px] font-semibold text-ink" scope="row">
               {row.label}
             </th>
-            <td className="break-words py-1 pr-3 text-body [word-break:break-word]">{row.value}</td>
+            <td className="break-words py-(--row-gap) pr-3 text-body [word-break:break-word]">{row.value}</td>
             <td
-              className={`break-words py-1 [word-break:break-word] ${hasResult ? "font-bold text-ink" : "text-muted-foreground"}`}
+              className={`break-words py-(--row-gap) [word-break:break-word] ${hasResult ? "font-semibold text-ink" : "text-muted-foreground"}`}
             >
               {after[index]?.value ?? "-"}
             </td>

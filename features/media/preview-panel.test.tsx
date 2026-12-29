@@ -291,6 +291,20 @@ describe("PreviewPanel", () => {
     });
   });
 
+  it("다른 파일을 골라도 결과 이미지를 새로 만들지 않아 깜빡이지 않아야 한다", () => {
+    const item = createConvertedImage();
+    const { rerender } = render(<PreviewPanel item={item} />);
+    const [, resultFrame] = screen.getAllByTestId("media-preview-frame");
+    const resultImage = resultFrame.querySelector("img");
+
+    rerender(<PreviewPanel item={{ ...item, id: "other", result: { ...item.result!, objectUrl: "blob:other" } }} />);
+
+    expect(resultFrame).toBeInTheDocument();
+    expect(resultFrame.querySelector("img")).toBe(resultImage);
+    expect(resultImage).toHaveAttribute("src", "blob:other");
+    expect(screen.getByTestId("preview-pane-result").querySelector("[class*='animate-']")).toBeNull();
+  });
+
   it("이미지를 직접 스크롤해도 원본과 결과가 같은 곳을 보여야 한다", () => {
     render(<PreviewPanel item={createConvertedImage()} />);
     const [original, result] = screen.getAllByTestId("media-preview-frame");
@@ -540,7 +554,11 @@ describe("PreviewPanel - 변환 경고", () => {
 
     render(<PreviewPanel item={item} />);
 
-    expect(screen.getByText(/목표 용량에 도달하지 못했습니다/)).toBeInTheDocument();
+    const warning = screen.getByText(/목표 용량에 도달하지 못했습니다/);
+    const table = screen.getByRole("table", { name: "원본과 결과 파일 정보" });
+
+    // 표 아래에 두면 화면 밖으로 밀리거나 표를 가리므로, 이미지와 표 사이에 둡니다.
+    expect(warning.compareDocumentPosition(table)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("경고가 없으면 경고 영역을 그리지 않아야 한다", () => {
