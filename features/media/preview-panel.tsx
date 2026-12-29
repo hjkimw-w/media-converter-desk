@@ -160,7 +160,7 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
       data-testid="preview-panel"
       className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-card [container-type:inline-size] max-md:rounded-b-none"
     >
-      <div className="flex shrink-0 flex-col gap-x-4 gap-y-3 px-4 pb-3 pt-4 sm:px-5 [@container_(min-width:600px)]:flex-row [@container_(min-width:600px)]:items-center">
+      <div className="flex shrink-0 flex-col gap-x-4 gap-y-3 px-4 pt-4 sm:px-5 [@container_(min-width:600px)]:flex-row [@container_(min-width:600px)]:items-center">
         <div className="flex min-w-0 flex-1 items-start gap-2">
           <div className="min-w-0 flex-1">
             {/* 전체 이름은 아래 표에 있으므로 한 줄로 고정해, 파일을 바꿔도 미리보기 위치가 그대로이게 합니다. */}
@@ -195,68 +195,76 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pb-5 sm:px-5">
-        <div
-          data-testid="preview-panes"
-          className="grid shrink-0 gap-4 md:min-h-[440px] md:flex-1 md:auto-rows-fr xl:min-h-[240px] xl:grid-cols-2"
-        >
-          <PreviewPane testId="original" title="원본">
-            <MediaPreview item={item} src={item.objectUrl} zoom={zoom} onFrameRef={setOriginalFrame} onPanChange={syncPreviewPan} />
-          </PreviewPane>
-          <PreviewPane
-            action={
-              item.result && onDownload ? (
-                <Button
-                  aria-label="결과 다운로드"
-                  className="animate-fade px-2 text-link hover:bg-link-soft hover:text-link-deep"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => onDownload(item.id)}
-                >
-                  <DownloadIcon />
-                  다운로드
-                </Button>
-              ) : null
-            }
-            testId="result"
-            title="결과"
+      {/*
+        폭을 패널 기준으로 정해, 스크롤바가 생겨도 오른쪽 여백에만 놓이고 내용은 좁아지지 않습니다.
+        위 여백은 머리글이 아닌 여기에 두어야 제목 줄보다 큰 다운로드 버튼이 경계에서 잘리지 않습니다.
+      */}
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden overscroll-contain pb-5 pl-4 pt-3 sm:pl-5 [&>*]:w-[calc(100cqw-2rem)] sm:[&>*]:w-[calc(100cqw-2.5rem)]">
+        {/* 미리보기와 표가 칸을 먼저 다 채워, 변환 뒤에 알림이 생겨도 크기와 위치가 그대로입니다. */}
+        <div className="flex min-h-full shrink-0 flex-col gap-5">
+          {/* basis는 0%가 아니라 0이어야 합니다. 바깥 높이가 정해져 있지 않으면 0%는 내용 크기로 풀려, 세로로 긴 이미지가 칸을 늘립니다. */}
+          <div
+            data-testid="preview-panes"
+            className="grid shrink-0 gap-4 md:min-h-[440px] md:grow md:basis-0 md:auto-rows-fr xl:min-h-[240px] xl:grid-cols-2"
           >
-            {item.result ? (
-              <div key={item.result.objectUrl} className="flex min-h-0 flex-1 animate-rise flex-col">
-                <MediaPreview
-                  item={item}
-                  src={item.result.objectUrl}
-                  resultMimeType={item.result.mimeType}
-                  zoom={zoom}
-                  onFrameRef={setResultFrame}
-                  onPanChange={syncPreviewPan}
-                />
-              </div>
-            ) : (
-              <div
-                className={`${PREVIEW_FRAME_CLASS} flex-col items-center justify-center gap-3 p-6 text-center text-[15px] text-muted-foreground`}
-              >
-                {isBusy ? (
-                  <>
-                    <p className="font-semibold text-ink">
-                      변환하고 있습니다 <span className="text-link">{item.progress}%</span>
-                    </p>
-                    <Progress aria-label="변환 진행률" className="max-w-48" value={item.progress} />
-                  </>
-                ) : item.error ? (
-                  <ConversionError error={item.error} />
-                ) : (
-                  <>
-                    <TypeIcon className="size-10 text-faint" />
-                    <p>변환하면 결과가 여기에 표시됩니다.</p>
-                  </>
-                )}
-              </div>
-            )}
-          </PreviewPane>
+            <PreviewPane testId="original" title="원본">
+              <MediaPreview item={item} src={item.objectUrl} zoom={zoom} onFrameRef={setOriginalFrame} onPanChange={syncPreviewPan} />
+            </PreviewPane>
+            <PreviewPane
+              action={
+                item.result && onDownload ? (
+                  <Button
+                    aria-label="결과 다운로드"
+                    className="relative h-7 animate-fade rounded-xs px-2 text-link before:absolute before:-inset-2 before:content-[''] hover:bg-link-soft hover:text-link-deep xl:h-7"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => onDownload(item.id)}
+                  >
+                    <DownloadIcon />
+                    다운로드
+                  </Button>
+                ) : null
+              }
+              testId="result"
+              title="결과"
+            >
+              {item.result ? (
+                <div key={item.result.objectUrl} className="flex min-h-0 flex-1 animate-rise flex-col">
+                  <MediaPreview
+                    item={item}
+                    src={item.result.objectUrl}
+                    resultMimeType={item.result.mimeType}
+                    zoom={zoom}
+                    onFrameRef={setResultFrame}
+                    onPanChange={syncPreviewPan}
+                  />
+                </div>
+              ) : (
+                <div
+                  className={`${PREVIEW_FRAME_CLASS} flex-col items-center justify-center gap-3 p-6 text-center text-[15px] text-muted-foreground`}
+                >
+                  {isBusy ? (
+                    <>
+                      <p className="font-semibold text-ink">
+                        변환하고 있습니다 <span className="text-link">{item.progress}%</span>
+                      </p>
+                      <Progress aria-label="변환 진행률" className="max-w-48" value={item.progress} />
+                    </>
+                  ) : item.error ? (
+                    <ConversionError error={item.error} />
+                  ) : (
+                    <>
+                      <TypeIcon className="size-10 text-faint" />
+                      <p>변환하면 결과가 여기에 표시됩니다.</p>
+                    </>
+                  )}
+                </div>
+              )}
+            </PreviewPane>
+          </div>
+          <MetadataTable after={metadata.after} before={metadata.before} hasResult={Boolean(item.result)} />
         </div>
         <ConversionWarnings warnings={item.result?.warnings} />
-        <MetadataTable after={metadata.after} before={metadata.before} hasResult={Boolean(item.result)} />
       </div>
     </section>
   );
@@ -313,7 +321,9 @@ function ConversionWarnings({ warnings }: { warnings?: MediaWarning[] }) {
   }
 
   return (
-    <ul className="flex shrink-0 flex-col gap-2">
+    // 아래에 붙여 두면 스크롤하지 않아도 바로 보이고, 끝까지 내리면 가려진 내용도 모두 볼 수 있습니다.
+    // 위쪽을 서서히 가려 내용이 아래로 이어진다는 것을 보여줍니다.
+    <ul className="sticky -bottom-5 -mb-5 flex shrink-0 animate-rise flex-col gap-2 bg-card pb-5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-5 before:h-5 before:bg-linear-to-t before:from-card">
       {warnings.map((warning) => (
         <li
           key={warning.code}
@@ -366,6 +376,7 @@ function PreviewZoomControls({
 }) {
   // 입력 중에는 문자열을 그대로 두어 지웠다 다시 치는 흐름을 막지 않습니다.
   const [draft, setDraft] = useState<string | undefined>();
+  const zoomText = draft ?? String(zoom);
 
   const commitDraft = () => {
     if (draft !== undefined) {
@@ -406,12 +417,14 @@ function PreviewZoomControls({
       >
         <MinusIcon />
       </Button>
-      <div className="flex items-center pr-2 text-sm font-semibold text-ink">
+      {/* 숫자와 %가 한 칸으로 보이므로 포커스 테두리도 둘을 함께 감쌉니다. */}
+      <label className="flex h-9 w-16 cursor-text items-center justify-center rounded-xs text-base font-semibold text-ink transition-shadow duration-150 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring xl:h-8 xl:w-14 xl:text-sm">
         <Input
           aria-label="확대 비율"
-          className="h-11 w-11 bg-transparent px-0 text-right text-base font-semibold xl:h-9 xl:w-9 xl:text-sm"
+          className="h-full w-auto rounded-none bg-transparent px-0 text-right text-[length:inherit] font-semibold focus-visible:ring-0 xl:h-full xl:text-[length:inherit]"
           inputMode="numeric"
-          value={draft ?? String(zoom)}
+          style={{ width: `calc(${Math.max(zoomText.length, 1)}ch + 2px)` }}
+          value={zoomText}
           onBlur={commitDraft}
           onChange={(event) => setDraft(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -429,7 +442,7 @@ function PreviewZoomControls({
           }}
         />
         <span aria-hidden="true">%</span>
-      </div>
+      </label>
       <Button
         aria-label="확대"
         className={ZOOM_BUTTON_CLASS}
