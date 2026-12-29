@@ -46,6 +46,13 @@
     --error-soft: 354 38% 18%;
     --error-deep: 356 100% 82%;
 
+    /* 최상위 폴더 구분색의 채도와 밝기. 색상(hue)은 폴더마다 다릅니다. */
+    --folder: var(--link);
+    --folder-line: var(--input);
+    --tint-soft: 24% 19%;
+    --tint-line: 28% 46%;
+    --tint-deep: 62% 74%;
+
     --scrim-alpha: 0.64;
     color-scheme: dark;
   }
@@ -84,6 +91,10 @@
     --warning-deep: 28 90% 30%;
     --error-soft: 354 85% 96%;
     --error-deep: 354 76% 38%;
+
+    --tint-soft: 62% 94%;
+    --tint-line: 38% 66%;
+    --tint-deep: 55% 38%;
 
     --scrim-alpha: 0.45;
     color-scheme: light;
@@ -168,6 +179,16 @@
    */
   .scrim {
     background-color: hsl(0 0% 0% / var(--scrim-alpha));
+  }
+
+  /*
+   * 최상위 폴더 하나를 `--tint-hue` 색으로 물들입니다. 안쪽의 회색 면(bg-secondary)이
+   * 모두 그 색으로 바뀌므로 머리글과 소제목에 따로 색을 지정하지 않습니다.
+   */
+  .folder-tint {
+    --secondary: var(--tint-hue) var(--tint-soft);
+    --folder: var(--tint-hue) var(--tint-deep);
+    --folder-line: var(--tint-hue) var(--tint-line);
   }
 
   /*

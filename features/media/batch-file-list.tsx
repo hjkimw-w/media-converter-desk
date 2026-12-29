@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { UploadedMedia } from "@/types/media";
 import { Button } from "@/components/ui/button";
 import { CHECKBOX_BOX_CLASS, Checkbox } from "@/components/ui/checkbox";
@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/icons";
 import { Progress } from "@/components/ui/progress";
 import { ListMotion } from "@/features/media/list-motion";
+import { assignFolderTints, getFolderGuides, type FolderGuide } from "@/lib/media/folder-appearance";
 import {
   getMediaFolderKey,
   getMediaSubfolderPath,
@@ -80,6 +81,7 @@ export function BatchFileList({
   const [editingName, setEditingName] = useState("");
   const [editingFolderKey, setEditingFolderKey] = useState<string>();
   const [editingFolderName, setEditingFolderName] = useState("");
+  const folderTintsRef = useRef<ReadonlyMap<string, number>>(new Map());
 
   if (items.length === 0) {
     return (
@@ -104,6 +106,12 @@ export function BatchFileList({
     };
   });
   const folderKeys = groups.flatMap((group) => group.folderKeys);
+  const topFolderKeys = groups.filter((group) => group.isFolder).map((group) => group.key);
+  const folderTints = assignFolderTints(topFolderKeys, folderTintsRef.current);
+
+  // 직전 색을 이어받아야 순서가 바뀌거나 폴더가 지워져도 남은 폴더의 색이 그대로입니다.
+  folderTintsRef.current = folderTints;
+
   const shouldShowGroupHeaders = groups.length > 1 || groups.some((group) => group.isFolder);
   const areAllGroupsCollapsed = folderKeys.every((key) => collapsedFolders.has(key));
   const toggleAllGroups = () => {
@@ -261,13 +269,24 @@ export function BatchFileList({
           const isCollapsed = collapsedFolders.has(group.key);
           const kind = group.isFolder ? "폴더" : "그룹";
           const GroupIcon = group.isFolder ? FolderIcon : FilesIcon;
+          // 폴더가 하나뿐이면 구분할 대상이 없어 색을 입히지 않습니다.
+          const tintHue = topFolderKeys.length > 1 ? folderTints.get(group.key) : undefined;
+          const visibleSubfolders = group.subfolders.filter(
+            ({ path }) => !isInsideCollapsedFolder(collapsedFolders, group.key, path),
+          );
+          const guides = getFolderGuides(visibleSubfolders.map(({ path }) => path));
 
           return (
             <section
               key={group.key}
-              className="flex flex-col gap-1"
+              className={cn(
+                // 하위 폴더 한 단계의 폭. 태블릿은 목록이 좁아 데스크톱의 절반만 밉니다.
+                "flex flex-col gap-1 [--tree-step:16px] md:[--tree-step:8px] xl:[--tree-step:16px]",
+                tintHue !== undefined && "folder-tint",
+              )}
               data-media-group-key={group.key}
               data-testid={`media-group-${group.key}`}
+              style={tintHue === undefined ? undefined : ({ "--tint-hue": tintHue } as CSSProperties)}
               onPointerUp={cancelGroupDrag}
               onPointerCancel={cancelGroupDrag}
             >
@@ -312,7 +331,12 @@ export function BatchFileList({
                       >
                         <GroupIcon
                           aria-hidden="true"
-                          className={cn("size-[18px] shrink-0 max-sm:hidden", group.isFolder ? "text-link" : "text-muted-foreground")}
+                          className={cn(
+                            "size-[18px] shrink-0",
+                            // 모바일에서는 이름에 폭을 주려고 숨기지만, 색으로 구분하는 폴더는 남깁니다.
+                            tintHue === undefined && "max-sm:hidden",
+                            group.isFolder ? "text-[hsl(var(--folder))]" : "text-muted-foreground",
+                          )}
                           data-testid={`${group.isFolder ? "folder" : "loose"}-group-icon-${group.key}`}
                         />
                         <span className="min-w-0 truncate text-[15px] font-bold text-ink">{group.label}</span>
@@ -341,17 +365,14 @@ export function BatchFileList({
                   )}
                 </div>
               ) : null}
-              {group.subfolders.map((subfolder) => {
+              {visibleSubfolders.map((subfolder, index) => {
                 const subfolderKey = getFolderKey(group.key, subfolder.path);
-
-                if (isInsideCollapsedFolder(collapsedFolders, group.key, subfolder.path)) {
-                  return null;
-                }
 
                 return (
                   <SubfolderSection
                     key={subfolderKey}
                     checkedIds={checkedIds}
+                    guide={guides[index]}
                     isCollapsed={collapsedFolders.has(subfolderKey)}
                     items={subfolder.allItems}
                     label={subfolder.path && `${group.label}/${subfolder.path}`}
@@ -654,15 +675,11 @@ function ItemCount({ count }: { count: number }) {
 }
 
 /**
- * 하위 폴더 깊이별 들여쓰기. 큐가 좁아 행이 눌리므로 3단계부터는 더 밀지 않습니다.
- * 모바일은 행을 밀면 파일명이 잘리고 버튼과 겹쳐, 소제목만 들여쓰고 행은 원래 폭을 지킵니다.
- * 태블릿은 목록이 400px 안팎이라 데스크톱의 절반만 밉니다.
+ * 하위 폴더 왼쪽의 선. 단계(`--depth`)마다 `--tree-step`만큼 오른쪽에 있습니다.
+ * 위로 4px 더 올려 폴더 사이 간격(gap-1)을 메우므로 선이 끊기지 않습니다.
  */
-const SUBFOLDER_INDENT_CLASSES = [
-  { section: "sm:ml-4 md:ml-2 xl:ml-4", header: "ml-3 sm:ml-0" },
-  { section: "sm:ml-8 md:ml-4 xl:ml-8", header: "ml-6 sm:ml-0" },
-  { section: "sm:ml-12 md:ml-6 xl:ml-12", header: "ml-9 sm:ml-0" },
-];
+const GUIDE_LINE_CLASS =
+  "pointer-events-none absolute -top-1 border-l-[1.5px] border-[hsl(var(--folder-line)/0.8)] max-sm:hidden";
 
 /**
  * 최상위 그룹 안의 하위 폴더 한 구역. 소제목으로 그 폴더의 파일만 체크하거나 접습니다.
@@ -673,6 +690,7 @@ function SubfolderSection({
   sectionKey,
   items,
   checkedIds,
+  guide,
   isCollapsed,
   children,
   onToggleChecked,
@@ -684,13 +702,32 @@ function SubfolderSection({
   /** 안쪽 폴더까지 포함한 항목. 개수와 체크 범위에 씁니다. */
   items: UploadedMedia[];
   checkedIds: Set<string>;
+  /** 들여쓰기와 왼쪽 선. */
+  guide: FolderGuide;
   isCollapsed: boolean;
   children: ReactNode;
   onToggleChecked: (id: string) => void;
   onToggleCollapsed: () => void;
 }) {
+  // 안쪽 폴더가 있으면 파일도 그 폴더와 같은 자리로 밀어, 폴더로 내려가는 선이 체크박스와 겹치지 않게 합니다.
   const rows = isCollapsed ? null : (
-    <div className="flex flex-col gap-0.5" role="list">
+    <div
+      className={cn(
+        "relative flex flex-col gap-0.5",
+        guide.childLevel && (guide.depth === 0 ? "sm:pl-[calc(var(--tree-step)+12px)]" : "sm:pl-[var(--tree-step)]"),
+      )}
+      role="list"
+    >
+      {guide.childLevel ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            GUIDE_LINE_CLASS,
+            "bottom-0",
+            guide.depth === 0 ? "left-[var(--tree-step)]" : "left-[calc(var(--tree-step)-12px)]",
+          )}
+        />
+      ) : null}
       {children}
     </div>
   );
@@ -699,19 +736,35 @@ function SubfolderSection({
     return rows;
   }
 
-  const depth = label.split("/").length - 1;
-  const indent = SUBFOLDER_INDENT_CLASSES[Math.min(depth, SUBFOLDER_INDENT_CLASSES.length) - 1];
+  // 마지막 폴더의 선은 머리글로 꺾여 들어가므로 아래로 내려 긋지 않습니다.
+  const lineLevels = guide.isLast ? guide.openLevels : [...guide.openLevels, guide.depth];
 
   return (
+    // 모바일은 행을 밀면 파일명이 잘려 소제목만 들여씁니다.
     <div
       aria-label={label}
-      className={cn("flex flex-col gap-1 border-input/70 sm:border-l-2 sm:pl-2", indent.section)}
+      className="relative flex flex-col gap-1 sm:pl-[calc(var(--depth)*var(--tree-step)+12px)]"
       role="group"
+      style={{ "--depth": guide.depth } as CSSProperties}
     >
+      {lineLevels.map((level) => (
+        <span
+          key={level}
+          aria-hidden="true"
+          className={cn(GUIDE_LINE_CLASS, "bottom-0 left-[calc(var(--level)*var(--tree-step))]")}
+          style={{ "--level": level } as CSSProperties}
+        />
+      ))}
       <div
-        className={cn("flex min-h-11 items-center gap-1 rounded-sm bg-secondary/60 pl-3 pr-3 xl:min-h-10", indent.header)}
+        className="relative flex min-h-11 items-center gap-1 rounded-sm bg-secondary/60 pl-3 pr-3 max-sm:ml-[calc(var(--depth)*12px)] xl:min-h-10"
         data-motion-key={`folder:${sectionKey}`}
       >
+        {guide.isLast ? (
+          <span
+            aria-hidden="true"
+            className={cn(GUIDE_LINE_CLASS, "bottom-1/2 right-full w-3 rounded-bl-[10px] border-b-[1.5px]")}
+          />
+        ) : null}
         <FolderCheckbox
           groupKey={sectionKey}
           isChecked={isGroupFullyChecked(items, checkedIds)}
@@ -720,7 +773,7 @@ function SubfolderSection({
           onToggle={() => toggleGroupChecked(items, checkedIds, onToggleChecked)}
         />
         <FolderToggle isCollapsed={isCollapsed} label={`${label} 하위 폴더`} onToggle={onToggleCollapsed}>
-          <FolderIcon className="size-4 shrink-0 text-muted-foreground max-sm:hidden" />
+          <FolderIcon className="size-4 shrink-0 text-[hsl(var(--folder))] max-sm:hidden" />
           {/* 경로는 끝부분이 폴더 이름이라 말줄임하지 않고 줄을 바꿉니다. */}
           <span className="min-w-0 break-all py-1 text-sm font-semibold text-ink">{label}</span>
           <ItemCount count={items.length} />
