@@ -13,8 +13,10 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { SlotNumber } from "@/components/ui/slot-number";
 import { BrandMark } from "@/components/ui/graphics";
 import { CloseIcon, ErrorCircleIcon, HelpIcon, ImageIcon, SettingsIcon, VideoIcon } from "@/components/ui/icons";
 import { PROJECT_NAME } from "@/constants/project";
@@ -38,7 +40,7 @@ import { createUniqueArchivePath, getArchiveFilename, getZipOutputPath } from "@
 import { getDownloadDeliveryMode } from "@/lib/media/download-selection";
 import { createOutputFilename } from "@/lib/media/filenames";
 import { getMediaFolderKey, getMediaFolderLabel } from "@/lib/media/folders";
-import { formatBytes } from "@/lib/media/format";
+import { formatBytes, formatPercentChange } from "@/lib/media/format";
 import { extractMediaMetadata } from "@/lib/media/metadata";
 import {
   DEFAULT_LEFT_PANEL_WIDTH,
@@ -124,7 +126,9 @@ export function MediaWorkspace() {
   const convertibleItems = items.filter((item) => !isUnsupportedMediaItem(item));
   const imageCount = convertibleItems.filter((item) => item.type === "image").length;
   const videoCount = convertibleItems.filter((item) => item.type === "video").length;
-  const convertedCount = items.filter((item) => item.result).length;
+  const convertedItems = items.filter((item) => item.result);
+  const convertedCount = convertedItems.length;
+  const convertedInputSize = convertedItems.reduce((total, item) => total + item.size, 0);
   const totalInputSize = items.reduce((total, item) => total + item.size, 0);
   const totalOutputSize = items.reduce((total, item) => total + (item.result?.size ?? 0), 0);
   const selectedSize = checkedItems.reduce((total, item) => total + item.size, 0);
@@ -478,7 +482,7 @@ export function MediaWorkspace() {
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-base font-bold leading-6 text-ink max-[359px]:text-sm sm:text-lg sm:leading-7">{PROJECT_NAME}</h1>
           <p className="truncate text-sm leading-5 text-muted-foreground max-lg:hidden">
-            이미지와 짧은 영상을 이 기기 안에서 바로 변환합니다.
+            이미지 용량은 가볍게 줄이고, 포맷은 원하는 대로 바꾸세요.
           </p>
         </div>
         {/* 배경 없는 버튼은 아이콘이 화면 가장자리와 줄이 맞도록 남는 여백만큼 당깁니다. */}
@@ -542,33 +546,52 @@ export function MediaWorkspace() {
               data-testid="source-queue-card"
               className="flex flex-col rounded-lg bg-card md:min-h-0 md:flex-1 md:overflow-hidden"
             >
-              <div className="flex shrink-0 flex-col gap-1 px-4 pb-1 pt-5 sm:px-5">
-                <h2 className="text-xl font-bold leading-7 text-ink">
-                  파일 목록{" "}
-                  <span className="text-link" data-testid="metric-total">
-                    {items.length}
-                  </span>
-                </h2>
-                {/* 숫자가 길어져도 줄이 늘지 않도록 한 줄로 고정하고, 다 못 들어가면 뒤쪽 값부터 감춥니다. */}
-                <div className="flex h-5 flex-wrap items-center gap-x-3 overflow-hidden text-[13px] leading-5 text-muted-foreground max-sm:gap-x-2.5 max-sm:[&_svg]:hidden">
-                  <Metric className={cn(imageCount === 0 && "max-sm:hidden")} testId="metric-images">
-                    <ImageIcon className="size-4" />
-                    이미지 {imageCount}
-                  </Metric>
-                  <Metric className={cn(videoCount === 0 && "max-sm:hidden")} testId="metric-videos">
-                    <VideoIcon className="size-4" />
-                    영상 {videoCount}
-                  </Metric>
-                  <Metric testId="metric-converted">
-                    완료{" "}
-                    {/* 변환 중 자릿수가 늘어도 뒤의 값이 밀리지 않게 합니다. */}
-                    <span style={{ minWidth: `${String(items.length).length}ch` }}>{convertedCount}</span>
-                  </Metric>
-                  <Metric testId="metric-input-total-size">원본 {formatBytes(totalInputSize)}</Metric>
-                  <Metric testId="metric-output-total-size">
-                    결과 {convertedCount > 0 ? formatBytes(totalOutputSize) : "-"}
-                  </Metric>
+              <div className="shrink-0 px-4 pb-2 pt-5 sm:px-5">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-xl font-bold leading-7 text-ink">
+                    파일 목록{" "}
+                    <span className="text-link" data-testid="metric-total">
+                      {items.length}
+                    </span>
+                  </h2>
+                  <p className="flex shrink-0 items-center gap-3 text-[13px] leading-5 text-muted-foreground">
+                    <span className="inline-flex items-center gap-1" data-testid="metric-images">
+                      <ImageIcon className="size-4" />
+                      이미지 {imageCount}
+                    </span>
+                    <span className="inline-flex items-center gap-1" data-testid="metric-videos">
+                      <VideoIcon className="size-4" />
+                      영상 {videoCount}
+                    </span>
+                  </p>
                 </div>
+                {/* 결과가 나와도 앞의 두 값이 밀리지 않도록, 길어지는 결과 칸을 맨 뒤에 넓게 둡니다. */}
+                <dl className="mt-3 grid grid-cols-[auto_auto_1fr] gap-x-3 rounded-md bg-secondary px-4 py-3 sm:grid-cols-[1fr_1fr_2fr]">
+                  <SummaryMetric label="변환 완료" testId="metric-converted">
+                    {/* 변환 중 자릿수가 늘어도 뒤의 값이 밀리지 않게 합니다. */}
+                    <SlotNumber minWidth={`${String(items.length).length}ch`} value={convertedCount} />
+                    <span className="font-medium text-muted-foreground">/{items.length}</span>
+                  </SummaryMetric>
+                  <SummaryMetric label="원본 용량" testId="metric-input-total-size">
+                    {formatBytes(totalInputSize)}
+                  </SummaryMetric>
+                  <SummaryMetric
+                    label="결과 용량"
+                    note={
+                      convertedCount > 0 ? (
+                        <Badge
+                          className="ml-2 max-sm:bg-transparent max-sm:p-0 max-[359px]:sr-only"
+                          variant={totalOutputSize > convertedInputSize ? "warning" : "success"}
+                        >
+                          {formatPercentChange(convertedInputSize, totalOutputSize)}
+                        </Badge>
+                      ) : null
+                    }
+                    testId="metric-output-total-size"
+                  >
+                    {convertedCount > 0 ? formatBytes(totalOutputSize) : <span className="text-faint">-</span>}
+                  </SummaryMetric>
+                </dl>
               </div>
               <BatchFileList
                 checkedIds={checkedIds}
@@ -721,11 +744,26 @@ export function MediaWorkspace() {
   );
 }
 
-function Metric({ children, className, testId }: { children: ReactNode; className?: string; testId: string }) {
+/** 목록 요약의 한 칸. 이름은 작게, 값은 크게 두어 숫자부터 읽히게 합니다. */
+function SummaryMetric({
+  children,
+  label,
+  note,
+  testId,
+}: {
+  children: ReactNode;
+  label: string;
+  note?: ReactNode;
+  testId: string;
+}) {
   return (
-    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", className)} data-testid={testId}>
-      {children}
-    </span>
+    <div className="min-w-0 whitespace-nowrap" data-testid={testId}>
+      <dt className="text-[13px] leading-5 text-muted-foreground">{label}</dt>
+      <dd className="flex h-6 items-center text-base font-bold text-ink">
+        {children}
+        {note}
+      </dd>
+    </div>
   );
 }
 
