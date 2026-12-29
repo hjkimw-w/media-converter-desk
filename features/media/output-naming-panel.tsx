@@ -1,7 +1,7 @@
 "use client";
 
-import { Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Field, SettingsSection } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { createOutputFilename } from "@/lib/media/filenames";
 import type { UploadedMedia } from "@/types/media";
@@ -37,38 +37,24 @@ export function OutputNamingPanel({
     : "파일을 선택하면 미리보기가 표시됩니다.";
 
   return (
-    <section className="rounded-md border border-border bg-background p-3">
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold leading-5">Output naming</h3>
-          <p className="text-xs leading-5 text-muted-foreground">템플릿으로 변환 결과 이름을 정리합니다.</p>
-        </div>
-        <Button disabled={checkedCount === 0} size="sm" variant="secondary" onClick={onApplyToChecked}>
-          <Wand2 data-icon="inline-start" />
-          체크 항목에 적용
-        </Button>
-      </div>
-      <div className="grid gap-2">
-        <Input
-          aria-label="Filename template"
-          value={template}
-          onChange={(event) => onTemplateChange(event.target.value)}
-        />
-        <div className="flex flex-wrap gap-1.5">
-          {TOKENS.map((token) => (
-            <span
-              key={token}
-              className="font-brand-mono rounded-sm border border-border bg-secondary px-1.5 py-1 text-[11px] text-muted-foreground"
-            >
-              {token}
-            </span>
-          ))}
-        </div>
-        <p className="font-brand-mono truncate rounded-sm bg-secondary px-2 py-1.5 text-xs text-muted-foreground">
-          {previewName}
-        </p>
-      </div>
-    </section>
+    <SettingsSection description="아래 조각을 넣어 결과 파일 이름을 정합니다." title="파일 이름">
+      <Field label="파일 이름 규칙">
+        <Input value={template} onChange={(event) => onTemplateChange(event.target.value)} />
+      </Field>
+      <ul aria-label="넣을 수 있는 조각" className="flex flex-wrap gap-1.5">
+        {TOKENS.map((token) => (
+          <li key={token} className="rounded-xs bg-secondary px-2 py-1 text-[13px] font-medium text-body">
+            {token}
+          </li>
+        ))}
+      </ul>
+      <p className="break-all text-sm text-muted-foreground">
+        미리보기 <span className="ml-1 font-semibold text-ink">{previewName}</span>
+      </p>
+      <Button disabled={checkedCount === 0} variant="secondary" onClick={onApplyToChecked}>
+        체크 항목에 적용
+      </Button>
+    </SettingsSection>
   );
 }
 

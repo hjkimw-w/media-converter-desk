@@ -1,14 +1,13 @@
 "use client";
 
-import { Link2, Unlink2 } from "lucide-react";
+import type { CSSProperties } from "react";
 import { isLossyFormat } from "@/lib/image/encoders";
 import type { ImageProcessOptions } from "@/types/media";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Field, SettingsSection } from "@/components/ui/field";
+import { LinkIcon, UnlinkIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 
 type ImageSettingsPanelProps = {
@@ -24,15 +23,11 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
     onChange({ compression: { ...options.compression, ...patch } });
 
   return (
-    <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold">Image output</h3>
-          <Badge variant="success">Browser Canvas</Badge>
-        </div>
-        <Field label="Format">
+    <div className="flex flex-col gap-10">
+      <SettingsSection title="이미지 형식">
+        <Field label="형식">
           <Select
-            aria-label="Image output format"
+            aria-label="이미지 형식"
             value={options.outputFormat}
             options={[
               { value: "jpg", label: "JPG - 호환성" },
@@ -44,16 +39,17 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
           />
         </Field>
         {options.outputFormat === "avif" ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm leading-5 text-muted-foreground">
             사진은 WEBP보다 20~30% 작아지지만, UI 스크린샷처럼 평면적인 이미지는 오히려 커질 수 있습니다. 인코딩도 WEBP보다 3~5배
             느립니다.
           </p>
         ) : null}
         {isTargetSizeMode ? null : (
-          <Field label={`Quality ${options.quality}`}>
+          <Field label={`품질 ${options.quality}`}>
             <input
-              className="w-full accent-primary"
+              className="slider h-11 w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 xl:h-8"
               disabled={!supportsQuality}
+              style={{ "--slider-fill": `${options.quality}%` } as CSSProperties}
               type="range"
               min={1}
               max={100}
@@ -63,7 +59,7 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
           </Field>
         )}
         {options.outputFormat === "jpg" ? (
-          <Field label="JPG background">
+          <Field label="투명한 부분을 채울 색">
             <Input
               type="color"
               value={options.backgroundColor}
@@ -71,19 +67,15 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
             />
           </Field>
         ) : null}
-      </section>
+      </SettingsSection>
 
-      <Separator />
-
-      <section className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
-        <h3 className="text-sm font-semibold">Compression</h3>
-        <Field label="Mode">
+      <SettingsSection title="압축">
+        <Field label="압축 방식">
           <Select
-            aria-label="Compression mode"
-            value={options.compression.mode}
+                        value={options.compression.mode}
             options={[
-              { value: "quality", label: "Quality - 품질 직접 지정" },
-              { value: "targetSize", label: "Target size - 목표 용량 자동 맞춤" },
+              { value: "quality", label: "품질 직접 지정" },
+              { value: "targetSize", label: "목표 용량에 자동 맞춤" },
             ]}
             onChange={(event) =>
               updateCompression({ mode: event.currentTarget.value as ImageProcessOptions["compression"]["mode"] })
@@ -93,10 +85,9 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
         {isTargetSizeMode ? (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Target size KB">
+              <Field label="목표 용량 (KB)">
                 <Input
-                  aria-label="Target size KB"
-                  inputMode="numeric"
+                    inputMode="numeric"
                   min={1}
                   type="number"
                   value={options.compression.targetSizeKb ?? ""}
@@ -107,10 +98,9 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
                   }
                 />
               </Field>
-              <Field label="Min quality">
+              <Field label="최소 품질">
                 <Input
-                  aria-label="Min quality"
-                  inputMode="numeric"
+                    inputMode="numeric"
                   min={1}
                   max={100}
                   type="number"
@@ -119,27 +109,24 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
                 />
               </Field>
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm leading-5 text-muted-foreground">
               {supportsQuality
                 ? `해상도는 유지한 채 품질을 ${options.compression.minQuality}까지 낮춰가며 목표 용량을 맞춥니다.`
                 : "PNG는 무손실이라 목표 용량을 보장할 수 없습니다. WEBP 또는 AVIF를 사용해 주세요."}
             </p>
           </>
         ) : null}
-      </section>
+      </SettingsSection>
 
-      <Separator />
-
-      <section className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
-        <h3 className="text-sm font-semibold">Resize</h3>
-        <Field label="Mode">
+      <SettingsSection title="크기">
+        <Field label="크기 조절 방식">
           <Select
             value={options.resize.mode}
             options={[
-              { value: "original", label: "Original" },
-              { value: "percent", label: "Percent" },
-              { value: "dimensions", label: "Width / height" },
-              { value: "preset", label: "Preset" },
+              { value: "original", label: "원본 그대로" },
+              { value: "percent", label: "비율로 줄이기·늘리기" },
+              { value: "dimensions", label: "가로·세로 직접 입력" },
+              { value: "preset", label: "정해진 크기" },
             ]}
             onChange={(event) =>
               onChange({
@@ -152,7 +139,7 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
           />
         </Field>
         {options.resize.mode === "percent" ? (
-          <Field label="Percent">
+          <Field label="비율">
             <Select
               value={String(options.resize.percent ?? 100)}
               options={[25, 50, 75, 100, 150, 200].map((value) => ({ value: String(value), label: `${value}%` }))}
@@ -168,14 +155,14 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
           </Field>
         ) : null}
         {options.resize.mode === "preset" ? (
-          <Field label="Preset">
+          <Field label="용도">
             <Select
               value={options.resize.preset ?? "blog"}
               options={[
-                { value: "thumbnail", label: "Thumbnail" },
-                { value: "blog", label: "Blog" },
+                { value: "thumbnail", label: "썸네일" },
+                { value: "blog", label: "블로그" },
                 { value: "social", label: "SNS" },
-                { value: "banner", label: "Web banner" },
+                { value: "banner", label: "웹 배너" },
               ]}
               onChange={(event) =>
                 onChange({
@@ -189,8 +176,8 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
           </Field>
         ) : null}
         {options.resize.mode === "dimensions" ? (
-          <div className="grid grid-cols-[minmax(0,1fr)_40px_minmax(0,1fr)] items-end gap-2">
-            <Field label="Width">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
+            <Field label="가로 (px)">
               <Input
                 inputMode="numeric"
                 min={1}
@@ -207,13 +194,13 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
               />
             </Field>
             <Button
-              aria-label="Toggle image aspect ratio link"
+              aria-label="이미지 비율 연결"
               aria-pressed={options.resize.maintainAspectRatio}
-              className={cnAspectButton(options.resize.maintainAspectRatio)}
+              className="size-12 xl:size-11"
               size="icon"
               title={options.resize.maintainAspectRatio ? "비율 연결 해제" : "비율 연결"}
               type="button"
-              variant="secondary"
+              variant={options.resize.maintainAspectRatio ? "soft" : "secondary"}
               onClick={() =>
                 onChange({
                   resize: {
@@ -223,9 +210,9 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
                 })
               }
             >
-              {options.resize.maintainAspectRatio ? <Link2 aria-hidden="true" /> : <Unlink2 aria-hidden="true" />}
+              {options.resize.maintainAspectRatio ? <LinkIcon /> : <UnlinkIcon />}
             </Button>
-            <Field label="Height">
+            <Field label="세로 (px)">
               <Input
                 inputMode="numeric"
                 min={1}
@@ -243,10 +230,10 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
             </Field>
           </div>
         ) : null}
-        <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted p-3">
-          <Label>Maintain ratio</Label>
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <span className="text-[15px] font-medium text-ink">가로세로 비율 유지</span>
           <Switch
-            aria-label="Maintain image aspect ratio"
+            aria-label="이미지 가로세로 비율 유지"
             checked={options.resize.maintainAspectRatio}
             onCheckedChange={(checked) =>
               onChange({
@@ -258,24 +245,7 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
             }
           />
         </div>
-      </section>
-
-    </div>
-  );
-}
-
-function cnAspectButton(isLinked: boolean) {
-  return [
-    "h-10 w-10 transition-colors",
-    isLinked ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground",
-  ].join(" ");
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      {children}
+      </SettingsSection>
     </div>
   );
 }

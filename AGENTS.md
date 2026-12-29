@@ -48,8 +48,12 @@ Run `features/media/media-workspace.test.tsx` as a whole file. Some of its tests
 
 ## UI conventions
 
-- Use the tokens in `app/globals.css` (exposed by `tailwind.config.ts`), not raw colors. Dark is the default on `:root`; light overrides it with `:root.light`. Design rules are in README section 5. The `DESIGN-vercel.md` it cites was deleted; recover it with `git show e4ebe86^:DESIGN-vercel.md`.
-- `components/ui/` is hand-maintained. `Select`, `Switch` and `Separator` are plain elements, not Radix. `zod`, `react-hook-form` and several `@radix-ui/*` packages are installed but not imported anywhere.
-- Destructive bulk actions go through `ConfirmDialog`.
-- The layout switches at `xl` (1280px): stacked with a fixed bottom action bar below it, three-pane above it.
-- UI copy, comments and newer test names (`~해야 한다`) are Korean; many `aria-label`s are English. Tests query those labels and assert some Tailwind classes, so copy and layout edits can break them.
+- Use the tokens in `app/globals.css` (exposed by `tailwind.config.ts`), not raw colors. Dark is the default on `:root`; light overrides it with `:root.light`. Design rules are in README section 5.
+- The look is Toss-inspired but home-made. Do not add `@toss/tds-*` packages, TDS token values, Toss icons or Toss fonts: their licence allows them only inside Apps in Toss mini-apps.
+- Icons come from `components/ui/icons.tsx` and illustrations from `components/ui/graphics.tsx`, not `lucide-react` (only the unused `metadata-*-panel.tsx` files still import it). `BrandMark` and `app/icon.svg` are the same drawing; change both.
+- `components/ui/` is hand-maintained. `Select`, `Switch` and `Checkbox` are plain elements, not Radix. `zod`, `react-hook-form` and several `@radix-ui/*` packages are installed but not imported anywhere.
+- Destructive bulk actions go through `ConfirmDialog`. Every dialog or sheet uses `hooks/use-modal.ts` for focus, Escape and scroll lock.
+- The layout switches at `md` (768px) and `xl` (1280px). Below `md` the list scrolls with the page, the action bar is fixed, and preview and settings are bottom sheets; from `md` up the panels scroll on their own. Touch targets are at least 44px below `xl`.
+- One primary (blue) button per screen: the next thing to do.
+- Animate `transform` and `opacity` only. List rows move through `ListMotion`, keyed by `data-motion-key`; it uses the Web Animations API, which ignores the CSS reduced-motion rule, so go through `canAnimate()`.
+- UI copy, `aria-label`s, comments and newer test names (`~해야 한다`) are Korean. Tests query those labels and assert some Tailwind classes, so copy and layout edits can break them.
