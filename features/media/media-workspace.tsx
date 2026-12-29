@@ -34,6 +34,7 @@ import { ArchiveNameField, ArchiveNamingPanel } from "@/features/media/archive-n
 import { BatchFileList, type BatchFileListHandle } from "@/features/media/batch-file-list";
 import { OutputNamingPanel } from "@/features/media/output-naming-panel";
 import { PreviewPanel } from "@/features/media/preview-panel";
+import { ZoomMarginHint } from "@/features/media/zoom-hint";
 import { QuickPreview } from "@/features/media/quick-preview";
 import { OnboardingGuide } from "@/features/onboarding/onboarding-guide";
 import { ThemeToggle } from "@/features/theme/theme-toggle";
@@ -669,7 +670,7 @@ export function MediaWorkspace() {
         <section
           {...(isPreviewSheetOpen ? { "aria-label": "미리보기", "aria-modal": true, role: "dialog" } : {})}
           className={cn(
-            "flex min-h-0 min-w-0 flex-col ease-soft max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-50 max-md:h-[92dvh] max-md:duration-300",
+            "flex min-h-0 min-w-0 flex-col ease-soft md:relative max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-50 max-md:h-[92dvh] max-md:duration-300",
             // 열 때는 바로 보여야 안쪽으로 포커스를 옮길 수 있고, 닫을 때는 다 내려간 뒤에 숨겨야 합니다.
             isPreviewSheetOpen
               ? "max-md:transition-transform"
@@ -698,6 +699,7 @@ export function MediaWorkspace() {
               void downloadSingleItem(id);
             }}
           />
+          {selectedItem ? <ZoomMarginHint /> : null}
         </section>
 
         <DownloadPanel
