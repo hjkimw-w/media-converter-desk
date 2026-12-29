@@ -287,6 +287,22 @@ describe("MediaWorkspace", () => {
     expect(renderToString(<MediaWorkspace />)).not.toMatch(/--source-panel-width:\s*\d/);
   });
 
+  it("줄어든 용량은 아직 변환하지 않은 파일을 빼고 계산해야 한다", () => {
+    useMediaStore.setState({
+      items: [
+        createItem({ id: "a", name: "a.png", size: 1024, withResult: true }),
+        createItem({ id: "b", name: "b.png", size: 9216 }),
+      ],
+      selectedId: "a",
+    });
+
+    render(<MediaWorkspace />);
+
+    // 1024B → 512B. 전체 원본(10KB)과 비교하면 95%로 부풀려집니다.
+    expect(screen.getByTestId("metric-output-total-size")).toHaveTextContent("50.0% 감소");
+    expect(screen.getByTestId("metric-converted")).toHaveTextContent("1/2");
+  });
+
   it("uses the archive filename from settings for multi-result downloads", async () => {
     useMediaStore.setState({
       items: [

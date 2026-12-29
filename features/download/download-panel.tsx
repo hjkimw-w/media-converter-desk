@@ -11,6 +11,7 @@ import {
   SpinnerIcon,
   type IconComponent,
 } from "@/components/ui/icons";
+import { SlotNumber } from "@/components/ui/slot-number";
 import { formatBytes } from "@/lib/media/format";
 import { cn } from "@/lib/utils";
 
@@ -157,9 +158,7 @@ function StatusPill({
     >
       <Icon aria-hidden="true" className={cn("size-4 max-md:hidden", toneClass)} />
       {label}{" "}
-      <span className={cn("font-semibold", toneClass)} style={{ minWidth: countWidth }}>
-        {value}
-      </span>
+      <SlotNumber className={cn("font-semibold", toneClass)} minWidth={countWidth} value={value} />
     </p>
   );
 }

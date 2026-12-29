@@ -79,8 +79,8 @@ describe("DownloadPanel", () => {
     renderPanel({ convertedCount: 9, pendingCount: 91, selectedCount: 100 });
 
     // 세 숫자 모두 선택 개수를 넘지 못하므로 그 자릿수만큼 미리 비워 둡니다.
-    expect(screen.getByText("9")).toHaveStyle({ minWidth: "3ch" });
-    expect(screen.getByText("91")).toHaveStyle({ minWidth: "3ch" });
+    expect(screen.getByText("9").parentElement).toHaveStyle({ minWidth: "3ch" });
+    expect(screen.getByText("91").parentElement).toHaveStyle({ minWidth: "3ch" });
   });
 
   it("지금 할 일 하나만 파란 버튼으로 강조해야 한다", () => {
