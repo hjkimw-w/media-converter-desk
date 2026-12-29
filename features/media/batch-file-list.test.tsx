@@ -1317,6 +1317,33 @@ describe("BatchFileList - 행 상태와 조작", () => {
     expect(screen.getByTestId("media-row-a")).toHaveTextContent("50.0% 감소");
   });
 
+  it("변환이 끝나도 진행률 자리를 그대로 써서 행 높이가 바뀌지 않아야 한다", () => {
+    const row = (item: UploadedMedia) => (
+      <BatchFileList
+        checkedIds={new Set()}
+        items={[item]}
+        onDownload={vi.fn()}
+        onRemove={vi.fn()}
+        onRemoveFolder={vi.fn()}
+        onReorder={vi.fn()}
+        onSelect={vi.fn()}
+        onToggleAll={vi.fn()}
+        onToggleChecked={vi.fn()}
+      />
+    );
+    const { rerender } = render(row({ ...createItem("a", "sample.png", 72), status: "processing" }));
+    const status = screen.getByTestId("media-status-a");
+    const bar = screen.getByRole("progressbar");
+
+    rerender(row(createItem("a", "sample.png", 100, true)));
+
+    // 같은 막대가 남아 있어야 끝까지 차오른 뒤 완료 표시로 넘어갈 수 있습니다.
+    expect(screen.getByTestId("media-status-a")).toBe(status);
+    expect(status).toContainElement(bar);
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(status).toHaveTextContent("변환 완료");
+  });
+
   it("미리볼 수 없는 파일은 깨진 이미지 대신 파일 그림을 보여야 한다", () => {
     renderRow({ ...createItem("a", "note.txt"), objectUrl: "" });
 

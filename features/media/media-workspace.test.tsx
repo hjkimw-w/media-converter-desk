@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MediaWorkspace } from "./media-workspace";
 import { useMediaStore } from "@/stores/media-store";
@@ -547,6 +547,36 @@ describe("MediaWorkspace - 모바일 미리보기", () => {
 
     expect(screen.queryByRole("dialog", { name: "미리보기" })).not.toBeInTheDocument();
     expect(openButton).toHaveFocus();
+  });
+
+  it("하단에 선택한 파일의 정보를 보여주고 누르면 미리보기를 열어야 한다", () => {
+    mockViewport(true);
+    render(<MediaWorkspace />);
+    const quickPreview = within(screen.getByTestId("download-panel")).getByRole("button", { name: /미리보기 열기/ });
+
+    expect(quickPreview).toHaveTextContent("b.png");
+
+    fireEvent.click(quickPreview);
+
+    expect(screen.getByRole("dialog", { name: "미리보기" })).toHaveTextContent("b.png");
+  });
+
+  it("넓은 화면에는 미리보기가 이미 있으므로 하단 정보를 두지 않아야 한다", () => {
+    mockViewport(false);
+    render(<MediaWorkspace />);
+
+    expect(screen.queryByRole("button", { name: /미리보기 열기/ })).not.toBeInTheDocument();
+  });
+
+  it("설정을 바꾸면 미리보기 옆의 요약도 바뀌어야 한다", () => {
+    mockViewport(false);
+    render(<MediaWorkspace />);
+    expect(screen.getByTestId("settings-summary")).toHaveTextContent("WEBP");
+
+    fireEvent.change(screen.getByLabelText("이미지 형식"), { target: { value: "png" } });
+
+    expect(screen.getByTestId("settings-summary")).toHaveTextContent("PNG");
+    expect(screen.getByTestId("settings-summary")).toHaveTextContent("무손실");
   });
 
   it("태블릿과 데스크톱에서는 시트 없이 옆 칸에서 바로 보여야 한다", () => {

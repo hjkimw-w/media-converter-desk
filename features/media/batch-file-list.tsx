@@ -261,7 +261,7 @@ export function BatchFileList({
         </div>
       </div>
       <ListMotion
-        className="flex flex-col gap-3 px-2 pb-3 pt-1 sm:px-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
+        className="flex flex-col gap-3 px-2 pb-3 pt-1 [scrollbar-gutter:stable] sm:px-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
         layoutKey={layoutKey}
         listRef={listRef}
       >
@@ -489,10 +489,10 @@ export function BatchFileList({
                             <RowStatus isBusy={isBusy} item={item} />
                           </div>
                           <div className="flex shrink-0 items-center">
-                            {/* 받을 결과가 없는 모바일 행에서는 자리를 비워 파일 이름에 폭을 줍니다. */}
+                            {/* 좁은 화면에서는 변환 뒤에 버튼이 끼어들어 이름이 밀리지 않도록 미리보기의 결과 칸에 둡니다. */}
                             <Button
                               aria-label={`${item.name} 다운로드`}
-                              className={cn("hover:bg-link-soft hover:text-link-deep", !canDownload && "max-xl:hidden")}
+                              className="hover:bg-link-soft hover:text-link-deep max-xl:hidden"
                               disabled={!canDownload}
                               size="icon"
                               variant="ghost"
@@ -532,22 +532,50 @@ export function BatchFileList({
   );
 }
 
-/** 이름 아래 한 줄. 변환 전에는 파일 정보, 변환 중에는 진행률, 끝나면 결과를 보여줍니다. */
+/**
+ * 이름 아래 한 줄. 변환 전에는 파일 정보, 변환 중에는 진행률, 끝나면 결과를 보여줍니다.
+ * 셋을 같은 칸에 겹쳐 두어 상태가 바뀌어도 행 높이가 그대로입니다.
+ */
 function RowStatus({ item, isBusy }: { item: UploadedMedia; isBusy: boolean }) {
-  if (isBusy) {
-    return (
-      <div className="mt-1 flex h-5 items-center gap-2">
-        <Progress aria-label={`${item.name} 변환 진행률`} value={item.progress} />
-        <span className="w-9 shrink-0 text-right text-[13px] font-semibold text-link">{item.progress}%</span>
-      </div>
-    );
+  const [wasBusy, setWasBusy] = useState(isBusy);
+
+  if (isBusy && !wasBusy) {
+    setWasBusy(true);
   }
 
+  // 방금 끝난 행만 막대가 끝까지 찬 다음 결과로 넘어갑니다. 폴더를 다시 펼친 행은 바로 결과를 보여줍니다.
+  const isFinishing = wasBusy && !isBusy && Boolean(item.result);
+
+  return (
+    <div
+      className="mt-0.5 grid min-h-5 text-[13px] leading-5 text-muted-foreground [&>*]:col-start-1 [&>*]:row-start-1"
+      data-testid={`media-status-${item.id}`}
+    >
+      {isBusy || isFinishing ? (
+        <div
+          aria-hidden={isFinishing}
+          className={cn("flex h-5 items-center gap-2", isFinishing && "opacity-0 transition-opacity delay-[450ms] duration-200")}
+        >
+          <Progress aria-label={`${item.name} 변환 진행률`} value={item.progress} />
+          <span className="w-9 shrink-0 text-right font-semibold text-link">{item.progress}%</span>
+        </div>
+      ) : null}
+      {isBusy ? null : (
+        <div className={cn("min-w-0", isFinishing && "animate-fade [animation-delay:550ms] [animation-fill-mode:backwards]")}>
+          <RowSummary item={item} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RowSummary({ item }: { item: UploadedMedia }) {
   if (item.result) {
     return (
-      <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] leading-5 text-muted-foreground">
+      // 좁아서 다 들어가지 않으면 줄을 늘리지 않고 뒤쪽 값부터 감춥니다.
+      <p className="flex h-5 flex-wrap items-center gap-x-2 overflow-hidden">
         <span className="inline-flex items-center gap-1 font-semibold text-success">
-          <CheckCircleIcon className="size-4 animate-pop" />
+          <CheckCircleIcon className="size-4" />
           변환 완료
         </span>
         <span>{formatBytes(item.result.size)}</span>
@@ -558,7 +586,7 @@ function RowStatus({ item, isBusy }: { item: UploadedMedia; isBusy: boolean }) {
 
   if (item.error) {
     return (
-      <p className="mt-0.5 flex items-start gap-1 text-[13px] leading-5 text-destructive-deep">
+      <p className="flex items-start gap-1 text-destructive-deep">
         <ErrorCircleIcon className="mt-0.5 size-4 shrink-0" />
         {item.error.message}
       </p>
@@ -566,7 +594,7 @@ function RowStatus({ item, isBusy }: { item: UploadedMedia; isBusy: boolean }) {
   }
 
   return (
-    <p className="mt-0.5 flex min-w-0 items-center gap-2 text-[13px] leading-5 text-muted-foreground">
+    <p className="flex items-center gap-2">
       <span className="shrink-0">{formatBytes(item.size)}</span>
       <span className="truncate" data-testid={`mime-pill-${item.id}`}>
         {item.mimeType || "알 수 없는 형식"}
@@ -889,7 +917,7 @@ type DropTarget = { key: string; placement: ReorderPlacement };
 const AUTO_SCROLL_EDGE = 48;
 const AUTO_SCROLL_STEP = 14;
 /** 모바일에서 화면 아래를 가리는 고정 실행 바의 높이. 그 위에서부터 스크롤을 시작합니다. */
-const FIXED_BAR_HEIGHT = 120;
+const FIXED_BAR_HEIGHT = 190;
 
 /**
  * 화면 밖 위치로도 옮길 수 있게, 목록 위아래 끝에서 끌면 스크롤합니다.
@@ -982,12 +1010,13 @@ function FolderCheckbox({
   );
 }
 
-function MediaThumbnail({ item }: { item: UploadedMedia }) {
+/** 파일의 작은 그림. `src`를 주면 원본 대신 그 주소(변환 결과)를 그립니다. */
+export function MediaThumbnail({ item, src = item.objectUrl }: { item: UploadedMedia; src?: string }) {
   // 360px보다 좁은 화면에서는 파일 이름이 한두 글자만 남지 않도록 줄입니다.
   const className = "size-12 max-[359px]:size-10 shrink-0 overflow-hidden rounded-sm bg-secondary object-cover";
 
   // 지원하지 않는 파일은 그릴 주소가 없어, 그대로 두면 깨진 이미지가 나옵니다.
-  if (!item.objectUrl) {
+  if (!src) {
     return (
       <span
         className={cn(className, "flex items-center justify-center text-destructive")}
@@ -1007,7 +1036,7 @@ function MediaThumbnail({ item }: { item: UploadedMedia }) {
           muted
           playsInline
           preload="metadata"
-          src={item.objectUrl}
+          src={src}
         />
         <span className="absolute bottom-1 right-1 flex size-5 items-center justify-center rounded-full bg-black/60 text-white">
           <PlayIcon className="size-3" />
@@ -1017,5 +1046,5 @@ function MediaThumbnail({ item }: { item: UploadedMedia }) {
   }
 
   // 썸네일을 끌면 브라우저가 파일로 취급해, 화면에 놓는 순간 같은 이미지가 또 추가됩니다.
-  return <img alt={`${item.name} 썸네일`} className={className} draggable={false} src={item.objectUrl} />;
+  return <img alt={`${item.name} 썸네일`} className={className} draggable={false} src={src} />;
 }

@@ -67,6 +67,22 @@ describe("DownloadPanel", () => {
     expect(screen.getByRole("button", { name: "다운로드" })).toBeDisabled();
   });
 
+  it("선택이 없어도 선택 개수와 상태의 자리를 비우지 않아야 한다", () => {
+    renderPanel();
+
+    // 고르는 순간 글자가 새로 끼어들면 바 높이와 버튼 위치가 움직입니다.
+    expect(screen.getByText("선택된 항목 없음").closest(".sr-only")).toBeNull();
+    expect(screen.getByTestId("status-pill-converted")).toHaveTextContent("완료 0");
+  });
+
+  it("변환 중에 숫자 자릿수가 늘어도 옆 항목이 밀리지 않아야 한다", () => {
+    renderPanel({ convertedCount: 9, pendingCount: 91, selectedCount: 100 });
+
+    // 세 숫자 모두 선택 개수를 넘지 못하므로 그 자릿수만큼 미리 비워 둡니다.
+    expect(screen.getByText("9")).toHaveStyle({ minWidth: "3ch" });
+    expect(screen.getByText("91")).toHaveStyle({ minWidth: "3ch" });
+  });
+
   it("지금 할 일 하나만 파란 버튼으로 강조해야 한다", () => {
     renderPanel({ conversionCount: 1, downloadableCount: 1, selectedCount: 2 });
 

@@ -24,6 +24,7 @@ import { ArchiveNamingPanel } from "@/features/media/archive-naming-panel";
 import { BatchFileList } from "@/features/media/batch-file-list";
 import { OutputNamingPanel } from "@/features/media/output-naming-panel";
 import { PreviewPanel } from "@/features/media/preview-panel";
+import { QuickPreview } from "@/features/media/quick-preview";
 import { OnboardingGuide } from "@/features/onboarding/onboarding-guide";
 import { ThemeToggle } from "@/features/theme/theme-toggle";
 import { FileUploader } from "@/features/upload/file-uploader";
@@ -48,6 +49,7 @@ import {
   writeStoredInspectorOpen,
   writeStoredLeftPanelWidth,
 } from "@/lib/media/panel-layout";
+import { getImageSettingsSummary, getVideoSettingsSummary } from "@/lib/media/settings-summary";
 import { isOnboardingDismissed } from "@/lib/onboarding";
 import { getBrowserVideoDecision } from "@/lib/video/capability";
 import { validateMediaFile } from "@/lib/validation/media-validation";
@@ -176,14 +178,17 @@ export function MediaWorkspace() {
 
   const handleFilesSelected = useCallback(
     async (files: File[]) => {
-      const errors: UploadErrorItem[] = [];
+      const uploads = files.map((file) => ({ id: createMediaId(), file, validation: validateMediaFile(file) }));
 
-      for (const file of files) {
-        const id = createMediaId();
-        const validation = validateMediaFile(file);
+      // 파일을 다 읽은 뒤에 알리면 이미 보고 있던 목록이 뒤늦게 아래로 밀립니다.
+      setUploadErrors(
+        uploads.flatMap(({ id, file, validation }) =>
+          validation.ok ? [] : [{ id, fileName: file.name, error: validation.error }],
+        ),
+      );
 
+      for (const { id, file, validation } of uploads) {
         if (!validation.ok) {
-          errors.push({ id, fileName: file.name, error: validation.error });
           addItem({
             id,
             file,
@@ -241,8 +246,6 @@ export function MediaWorkspace() {
           });
         }
       }
-
-      setUploadErrors(errors);
     },
     [addItem],
   );
@@ -545,7 +548,7 @@ export function MediaWorkspace() {
           "safe-x mx-auto flex w-full max-w-[1760px] flex-1 flex-col gap-3 md:grid md:min-h-0 md:grid-cols-[minmax(0,52fr)_minmax(0,48fr)] md:grid-rows-[minmax(0,1fr)_auto] md:pb-4",
           "xl:grid-cols-[var(--source-panel-width)_12px_minmax(0,1fr)] xl:gap-x-0",
           // 모바일에서는 고정 실행 바에 마지막 파일이 가리지 않도록 그 높이만큼 비웁니다.
-          hasItems ? "pb-[180px]" : "pb-4",
+          hasItems ? "pb-[208px]" : "pb-4",
         )}
         ref={layoutRef}
         style={workspaceStyle}
@@ -581,29 +584,32 @@ export function MediaWorkspace() {
               data-testid="source-queue-card"
               className="flex flex-col rounded-lg bg-card md:min-h-0 md:flex-1 md:overflow-hidden"
             >
-              <div className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pb-1 pt-5 sm:px-5">
+              <div className="flex shrink-0 flex-col gap-1 px-4 pb-1 pt-5 sm:px-5">
                 <h2 className="text-xl font-bold leading-7 text-ink">
                   파일 목록{" "}
                   <span className="text-link" data-testid="metric-total">
                     {items.length}
                   </span>
                 </h2>
-                <div className="flex flex-wrap items-center gap-x-3 text-[13px] leading-5 text-muted-foreground">
-                  <Metric testId="metric-images">
+                {/* 숫자가 길어져도 줄이 늘지 않도록 한 줄로 고정하고, 다 못 들어가면 뒤쪽 값부터 감춥니다. */}
+                <div className="flex h-5 flex-wrap items-center gap-x-3 overflow-hidden text-[13px] leading-5 text-muted-foreground max-sm:gap-x-2.5 max-sm:[&_svg]:hidden">
+                  <Metric className={cn(imageCount === 0 && "max-sm:hidden")} testId="metric-images">
                     <ImageIcon className="size-4" />
                     이미지 {imageCount}
                   </Metric>
-                  <Metric testId="metric-videos">
+                  <Metric className={cn(videoCount === 0 && "max-sm:hidden")} testId="metric-videos">
                     <VideoIcon className="size-4" />
                     영상 {videoCount}
                   </Metric>
+                  <Metric testId="metric-converted">
+                    완료{" "}
+                    {/* 변환 중 자릿수가 늘어도 뒤의 값이 밀리지 않게 합니다. */}
+                    <span style={{ minWidth: `${String(items.length).length}ch` }}>{convertedCount}</span>
+                  </Metric>
                   <Metric testId="metric-input-total-size">원본 {formatBytes(totalInputSize)}</Metric>
-                  {convertedCount > 0 ? (
-                    <>
-                      <Metric testId="metric-output-total-size">결과 {formatBytes(totalOutputSize)}</Metric>
-                      <Metric testId="metric-converted">완료 {convertedCount}</Metric>
-                    </>
-                  ) : null}
+                  <Metric testId="metric-output-total-size">
+                    결과 {convertedCount > 0 ? formatBytes(totalOutputSize) : "-"}
+                  </Metric>
                 </div>
               </div>
               <BatchFileList
@@ -672,6 +678,12 @@ export function MediaWorkspace() {
               </Button>
             }
             item={selectedItem}
+            settings={
+              selectedItem?.type === "video" ? getVideoSettingsSummary(videoOptions) : getImageSettingsSummary(imageOptions)
+            }
+            onDownload={(id) => {
+              void downloadSingleItem(id);
+            }}
           />
         </section>
 
@@ -694,7 +706,9 @@ export function MediaWorkspace() {
           onDownloadSelected={() => {
             void downloadCheckedItems();
           }}
-        />
+        >
+          {isMobile && selectedItem ? <QuickPreview item={selectedItem} onOpen={() => setPreviewOpen(true)} /> : null}
+        </DownloadPanel>
       </div>
 
       <InspectorDrawer
@@ -739,9 +753,9 @@ export function MediaWorkspace() {
   );
 }
 
-function Metric({ children, testId }: { children: ReactNode; testId: string }) {
+function Metric({ children, className, testId }: { children: ReactNode; className?: string; testId: string }) {
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap" data-testid={testId}>
+    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", className)} data-testid={testId}>
       {children}
     </span>
   );
