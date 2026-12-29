@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PreviewPanel } from "./preview-panel";
 import type { UploadedMedia } from "@/types/media";
 
@@ -214,6 +214,26 @@ describe("PreviewPanel", () => {
     render(<PreviewPanel />);
 
     expect(screen.getByTestId("empty-preview-panel")).toHaveTextContent("파일을 추가하면 원본과 결과를 나란히 비교합니다.");
+  });
+
+  it("지금 변환 설정의 형식과 품질을 보여야 한다", () => {
+    render(<PreviewPanel item={createConvertedImage()} settings={{ format: "WEBP", quality: "80" }} />);
+    const summary = screen.getByTestId("settings-summary");
+
+    expect(within(summary).getAllByRole("term").map((term) => term.textContent)).toEqual(["형식", "품질"]);
+    expect(within(summary).getAllByRole("definition").map((value) => value.textContent)).toEqual(["WEBP", "80"]);
+  });
+
+  it("결과가 있을 때만 그 파일을 바로 내려받을 수 있어야 한다", () => {
+    const onDownload = vi.fn();
+    const item = createConvertedImage();
+    const { rerender } = render(<PreviewPanel item={item} onDownload={onDownload} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "결과 다운로드" }));
+    expect(onDownload).toHaveBeenCalledWith(item.id);
+
+    rerender(<PreviewPanel item={{ ...item, result: undefined }} onDownload={onDownload} />);
+    expect(screen.queryByRole("button", { name: "결과 다운로드" })).not.toBeInTheDocument();
   });
 
   it("변환 중에는 결과 자리에 진행률을 보여야 한다", () => {
