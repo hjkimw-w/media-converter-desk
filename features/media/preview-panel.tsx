@@ -390,11 +390,11 @@ function SettingsSummaryList({ settings }: { settings: SettingsSummary }) {
       <dl aria-label="변환 설정" className="flex flex-1 items-center justify-around gap-3" data-testid="settings-summary">
         <div className="flex items-center gap-1.5">
           <dt className="text-muted-foreground">형식</dt>
-          <dd className="font-bold text-ink">{settings.format}</dd>
+          <dd className="font-bold text-link">{settings.format}</dd>
         </div>
         <div className="flex items-center gap-1.5">
           <dt className="text-muted-foreground">품질</dt>
-          <dd className="font-bold text-ink">{settings.quality}</dd>
+          <dd className="font-bold text-link">{settings.quality}</dd>
         </div>
       </dl>
     </div>
