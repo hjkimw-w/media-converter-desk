@@ -87,6 +87,9 @@ const config: Config = {
         sheet: { from: { transform: "translateY(100%)" } },
         pop: { from: { opacity: "0", transform: "scale(0.6)" }, "60%": { transform: "scale(1.12)" } },
         shimmer: { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(100%)" } },
+        // 고양이는 대부분 가만히 있다가 한 번씩만 움직여, 작업하는 눈을 끌지 않습니다.
+        blink: { "0%, 94%, 100%": { transform: "scaleY(1)" }, "97%": { transform: "scaleY(0.1)" } },
+        tail: { "0%, 60%, 100%": { transform: "rotate(0)" }, "70%, 90%": { transform: "rotate(7deg)" }, "80%": { transform: "rotate(-4deg)" } },
       },
       animation: {
         fade: "fade 200ms ease-out",
@@ -94,6 +97,8 @@ const config: Config = {
         sheet: "sheet 300ms cubic-bezier(0.22, 1, 0.36, 1)",
         pop: "pop 300ms cubic-bezier(0.22, 1, 0.36, 1)",
         shimmer: "shimmer 1.6s ease-in-out infinite",
+        blink: "blink 5s ease-in-out infinite",
+        tail: "tail 7s ease-in-out infinite",
       },
     },
   },
