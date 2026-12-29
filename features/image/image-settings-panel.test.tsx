@@ -10,7 +10,7 @@ describe("ImageSettingsPanel", () => {
 
     render(<ImageSettingsPanel options={options} onChange={onChange} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Toggle image aspect ratio link" }));
+    fireEvent.click(screen.getByRole("button", { name: "이미지 비율 연결" }));
 
     expect(onChange).toHaveBeenCalledWith({
       resize: {
@@ -25,7 +25,7 @@ describe("ImageSettingsPanel", () => {
 
     render(<ImageSettingsPanel options={createOptions()} onChange={onChange} />);
 
-    fireEvent.change(screen.getByLabelText("Image output format"), { target: { value: "avif" } });
+    fireEvent.change(screen.getByLabelText("이미지 형식"), { target: { value: "avif" } });
 
     expect(onChange).toHaveBeenCalledWith({ outputFormat: "avif" });
   });
@@ -36,10 +36,10 @@ describe("ImageSettingsPanel", () => {
 
     render(<ImageSettingsPanel options={options} onChange={onChange} />);
 
-    expect(screen.getByLabelText("Target size KB")).toHaveValue(500);
+    expect(screen.getByLabelText("목표 용량 (KB)")).toHaveValue(500);
     expect(screen.queryByLabelText(/^Quality/)).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Target size KB"), { target: { value: "300" } });
+    fireEvent.change(screen.getByLabelText("목표 용량 (KB)"), { target: { value: "300" } });
 
     expect(onChange).toHaveBeenCalledWith({
       compression: { mode: "targetSize", targetSizeKb: 300, minQuality: 40 },

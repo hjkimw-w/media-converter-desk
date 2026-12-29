@@ -1,10 +1,9 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { applyTheme, readStoredTheme, writeStoredTheme, type Theme } from "@/lib/theme";
-import { cn } from "@/lib/utils";
+import { MoonIcon, SunIcon } from "@/components/ui/icons";
+import { SYSTEM_LIGHT_QUERY, applyTheme, readStoredTheme, resolveTheme, writeStoredTheme, type Theme } from "@/lib/theme";
 
 type ThemeToggleProps = {
   className?: string;
@@ -13,23 +12,35 @@ type ThemeToggleProps = {
 /**
  * 다크/라이트 전환 버튼.
  *
- * 앱 크롬이므로 마케팅 pill이 아니라 6px 사각 고스트 버튼을 씁니다(Geist 규칙).
- * 서버 렌더 시점에는 저장값을 알 수 없어 기본값(다크)으로 그리고,
- * 마운트 후 실제 값으로 맞춥니다.
+ * 직접 고르기 전에는 시스템 값을 따르고, 시스템이 바뀌면 함께 바뀝니다.
+ * 서버는 시스템 값도 저장값도 알 수 없어 다크로 그리고, 마운트 후 실제 값으로 맞춥니다.
  */
 export function ThemeToggle({ className }: ThemeToggleProps) {
   const [theme, setTheme] = useState<Theme>("dark");
 
   useEffect(() => {
-    setTheme(readStoredTheme(window.localStorage));
+    const systemLight = window.matchMedia?.(SYSTEM_LIGHT_QUERY);
+    const syncTheme = () => {
+      const current = resolveTheme(readStoredTheme(window.localStorage), systemLight?.matches ?? false);
+
+      setTheme(current);
+      applyTheme(document.documentElement, current);
+    };
+
+    syncTheme();
+    systemLight?.addEventListener("change", syncTheme);
+
+    return () => systemLight?.removeEventListener("change", syncTheme);
   }, []);
 
   const toggle = () => {
     const next: Theme = theme === "dark" ? "light" : "dark";
+    const systemTheme = resolveTheme(undefined, window.matchMedia?.(SYSTEM_LIGHT_QUERY).matches ?? false);
 
     setTheme(next);
     applyTheme(document.documentElement, next);
-    writeStoredTheme(window.localStorage, next);
+    // 시스템과 같은 쪽을 고르면 저장하지 않아, 이후 시스템 변경을 다시 따라갑니다.
+    writeStoredTheme(window.localStorage, next === systemTheme ? undefined : next);
   };
 
   const isDark = theme === "dark";
@@ -38,14 +49,14 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
     <Button
       aria-label={isDark ? "라이트 모드로 전환" : "다크 모드로 전환"}
       aria-pressed={isDark}
-      className={cn("size-9 shrink-0 p-0", className)}
+      className={className}
       size="icon"
       title={isDark ? "라이트 모드로 전환" : "다크 모드로 전환"}
       type="button"
-      variant="secondary"
+      variant="ghost"
       onClick={toggle}
     >
-      {isDark ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
+      {isDark ? <MoonIcon /> : <SunIcon />}
     </Button>
   );
 }

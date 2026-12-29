@@ -27,11 +27,11 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByLabelText("Select sample.png"));
+    fireEvent.click(screen.getByLabelText("sample.png 선택"));
     expect(onToggleChecked).toHaveBeenCalledWith("a");
     expect(onSelect).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: /Open sample.png/ }));
+    fireEvent.click(screen.getByRole("button", { name: /sample.png 미리보기/ }));
     expect(onSelect).toHaveBeenCalledWith("a");
   });
 
@@ -51,12 +51,12 @@ describe("BatchFileList", () => {
       />,
     );
 
-    const checkbox = screen.getByLabelText("Select sample.png");
+    const checkbox = screen.getByLabelText("sample.png 선택");
 
-    expect(checkbox).toHaveClass("justify-self-center");
+    expect(checkbox.closest("label")).toHaveClass("place-items-center");
     // mt-* 눈대중 보정 없이 그리드 정렬만으로 맞춰야 한다.
     expect(checkbox).not.toHaveClass("mt-3");
-    expect(screen.getByLabelText("Reorder sample.png")).not.toHaveClass("mt-2");
+    expect(screen.getByLabelText("sample.png 순서 변경")).not.toHaveClass("mt-2");
     expect(screen.getByTestId("media-row-a")).toHaveClass("items-center");
   });
 
@@ -76,10 +76,10 @@ describe("BatchFileList", () => {
       />,
     );
 
-    const handle = screen.getByLabelText("Reorder sample.png");
+    const handle = screen.getByLabelText("sample.png 순서 변경");
 
     // 보이는 크기는 그대로 두고 ::before로만 잡는 영역을 넓힙니다.
-    expect(handle).toHaveClass("size-6", "relative", "before:-inset-2");
+    expect(handle).toHaveClass("size-7", "relative", "before:-inset-2");
     // touch-action이 풀리면 브라우저가 스크롤로 판정해 드래그가 취소됩니다.
     expect(handle).toHaveClass("touch-none");
   });
@@ -132,8 +132,8 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit filename sample.png" }));
-    const input = screen.getByLabelText("Rename sample.png");
+    fireEvent.click(screen.getByRole("button", { name: "sample.png 이름 변경" }));
+    const input = screen.getByLabelText("sample.png 새 이름");
 
     fireEvent.change(input, { target: { value: "renamed.png" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -165,8 +165,8 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit folder name Trip" }));
-    const input = screen.getByLabelText("Rename folder Trip");
+    fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 이름 변경" }));
+    const input = screen.getByLabelText("Trip 폴더 새 이름");
 
     fireEvent.change(input, { target: { value: "Holiday" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -194,14 +194,14 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit filename sample.png" }));
-    const input = screen.getByLabelText("Rename sample.png");
+    fireEvent.click(screen.getByRole("button", { name: "sample.png 이름 변경" }));
+    const input = screen.getByLabelText("sample.png 새 이름");
 
     fireEvent.change(input, { target: { value: "   " } });
     fireEvent.blur(input);
 
     expect(onRename).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Edit filename sample.png" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "sample.png 이름 변경" })).toBeInTheDocument();
   });
 
   it("renders all selection control and only enables row download after conversion", () => {
@@ -226,12 +226,12 @@ describe("BatchFileList", () => {
     fireEvent.click(screen.getByRole("button", { name: "전체 해제" }));
     expect(onToggleAll).toHaveBeenCalledWith(false);
 
-    expect(screen.getByLabelText("Download sample.png")).toBeDisabled();
-    fireEvent.click(screen.getByLabelText("Download sample.png"));
+    expect(screen.getByLabelText("sample.png 다운로드")).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("sample.png 다운로드"));
     expect(onDownload).not.toHaveBeenCalledWith("a");
 
-    expect(screen.getByLabelText("Download ready.png")).toBeEnabled();
-    fireEvent.click(screen.getByLabelText("Download ready.png"));
+    expect(screen.getByLabelText("ready.png 다운로드")).toBeEnabled();
+    fireEvent.click(screen.getByLabelText("ready.png 다운로드"));
     expect(onDownload).toHaveBeenCalledWith("b");
   });
 
@@ -239,7 +239,7 @@ describe("BatchFileList", () => {
     render(
       <BatchFileList
         checkedIds={new Set()}
-        items={[createItem("a", "sample.png", 42)]}
+        items={[{ ...createItem("a", "sample.png", 42), status: "processing" }]}
         onDownload={vi.fn()}
         onRemove={vi.fn()}
         onRemoveFolder={vi.fn()}
@@ -274,7 +274,7 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByLabelText("Download sample.png"));
+    fireEvent.click(screen.getByLabelText("sample.png 다운로드"));
     expect(onDownload).toHaveBeenCalledWith("a");
   });
 
@@ -297,9 +297,9 @@ describe("BatchFileList", () => {
     );
 
     mockElementDragTarget(screen.getByTestId("media-row-b"), { top: -100, height: 40 });
-    fireEvent.pointerDown(screen.getByLabelText("Reorder first.png"));
-    firePointerMove(screen.getByLabelText("Reorder first.png"), { clientX: 20, clientY: 132 });
-    fireEvent.pointerUp(screen.getByLabelText("Reorder first.png"));
+    fireEvent.pointerDown(screen.getByLabelText("first.png 순서 변경"));
+    firePointerMove(screen.getByLabelText("first.png 순서 변경"), { clientX: 20, clientY: 132 });
+    fireEvent.pointerUp(screen.getByLabelText("first.png 순서 변경"));
 
     expect(onReorder).toHaveBeenCalledWith("a", "b", "after");
   });
@@ -323,9 +323,9 @@ describe("BatchFileList", () => {
     );
 
     mockElementDragTarget(screen.getByTestId("media-row-b"), { top: 100, height: 40 });
-    fireEvent.pointerDown(screen.getByLabelText("Reorder third.png"));
-    firePointerMove(screen.getByLabelText("Reorder third.png"), { clientX: 20, clientY: 104 });
-    fireEvent.pointerUp(screen.getByLabelText("Reorder third.png"));
+    fireEvent.pointerDown(screen.getByLabelText("third.png 순서 변경"));
+    firePointerMove(screen.getByLabelText("third.png 순서 변경"), { clientX: 20, clientY: 104 });
+    fireEvent.pointerUp(screen.getByLabelText("third.png 순서 변경"));
 
     expect(onReorder).toHaveBeenCalledWith("c", "b", "before");
   });
@@ -348,7 +348,7 @@ describe("BatchFileList", () => {
       />,
     );
 
-    const handle = screen.getByLabelText("Reorder first.png");
+    const handle = screen.getByLabelText("first.png 순서 변경");
 
     fireEvent.pointerDown(handle);
 
@@ -385,7 +385,7 @@ describe("BatchFileList", () => {
       />,
     );
 
-    const handle = screen.getByLabelText("Reorder first.png");
+    const handle = screen.getByLabelText("first.png 순서 변경");
 
     mockElementDragTarget(screen.getByTestId("media-row-b"), { top: 100, height: 40 });
     fireEvent.pointerDown(handle);
@@ -395,7 +395,7 @@ describe("BatchFileList", () => {
     expect(onReorder).not.toHaveBeenCalled();
   });
 
-  it("전체 접기·펼치기로 모든 그룹을 한 번에 여닫아야 한다", () => {
+  it("그룹 접기·펼치기로 모든 그룹을 한 번에 여닫아야 한다", () => {
     render(
       <BatchFileList
         checkedIds={new Set()}
@@ -417,18 +417,18 @@ describe("BatchFileList", () => {
     expect(screen.getByTestId("media-row-a")).toBeInTheDocument();
     expect(screen.getByTestId("media-row-b")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Collapse all groups" }));
+    fireEvent.click(screen.getByRole("button", { name: "그룹 접기" }));
 
     expect(screen.queryByTestId("media-row-a")).not.toBeInTheDocument();
     expect(screen.queryByTestId("media-row-b")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Expand all groups" }));
+    fireEvent.click(screen.getByRole("button", { name: "그룹 펼치기" }));
 
     expect(screen.getByTestId("media-row-a")).toBeInTheDocument();
     expect(screen.getByTestId("media-row-b")).toBeInTheDocument();
   });
 
-  it("그룹 하나를 따로 접어도 전체 접기 버튼은 남은 그룹을 마저 접어야 한다", () => {
+  it("그룹 하나를 따로 접어도 그룹 접기 버튼은 남은 그룹을 마저 접어야 한다", () => {
     render(
       <BatchFileList
         checkedIds={new Set()}
@@ -447,16 +447,16 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Collapse folder Trip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 접기" }));
     expect(screen.queryByTestId("media-row-a")).not.toBeInTheDocument();
     expect(screen.getByTestId("media-row-b")).toBeInTheDocument();
 
-    // 일부만 접힌 상태에서는 여전히 "전체 접기"여야 한다.
-    fireEvent.click(screen.getByRole("button", { name: "Collapse all groups" }));
+    // 일부만 접힌 상태에서는 여전히 "그룹 접기"여야 한다.
+    fireEvent.click(screen.getByRole("button", { name: "그룹 접기" }));
     expect(screen.queryByTestId("media-row-b")).not.toBeInTheDocument();
   });
 
-  it("그룹 머리글이 없으면 전체 접기 버튼도 없어야 한다", () => {
+  it("그룹 머리글이 없으면 그룹 접기 버튼도 없어야 한다", () => {
     render(
       <BatchFileList
         checkedIds={new Set()}
@@ -472,7 +472,7 @@ describe("BatchFileList", () => {
       />,
     );
 
-    expect(screen.queryByRole("button", { name: /all groups/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^그룹 (접기|펼치기)$/ })).not.toBeInTheDocument();
   });
 
   it("does not start drag reorder from the regular row surface", () => {
@@ -518,10 +518,10 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Open first.png" }));
+    fireEvent.pointerDown(screen.getByRole("button", { name: "first.png 미리보기" }));
     fireEvent.pointerEnter(screen.getByTestId("media-row-b"));
-    fireEvent.pointerUp(screen.getByRole("button", { name: "Open first.png" }));
-    fireEvent.click(screen.getByRole("button", { name: "Edit filename first.png" }));
+    fireEvent.pointerUp(screen.getByRole("button", { name: "first.png 미리보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "first.png 이름 변경" }));
 
     expect(onReorder).not.toHaveBeenCalled();
   });
@@ -549,11 +549,11 @@ describe("BatchFileList", () => {
     );
 
     expect(screen.getByText("Trip")).toBeInTheDocument();
-    expect(screen.getByText("2개 항목")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Trip 폴더 접기" })).toHaveTextContent("2개 항목");
     expect(screen.getByText("개별 파일")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Collapse folder Trip" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Trip 폴더 접기" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete folder Trip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trip 그룹 삭제" }));
     expect(onRemoveFolder).toHaveBeenCalledWith("Trip");
   });
 
@@ -576,12 +576,13 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Collapse folder Trip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 접기" }));
 
-    const checkbox = screen.getByRole("checkbox", { name: "Select folder Trip" });
+    const checkbox = screen.getByRole("checkbox", { name: "Trip 폴더 선택" });
     expect(checkbox.tagName).toBe("BUTTON");
     expect(checkbox).toHaveAttribute("aria-checked", "mixed");
-    expect(checkbox).toHaveClass("size-4");
+    // 보이는 크기는 20px이지만 ::before로 손가락이 닿는 영역을 44px까지 넓힙니다.
+    expect(checkbox).toHaveClass("size-5", "before:-inset-3");
     expect(screen.getByTestId("folder-checkbox-icon-Trip")).toHaveAttribute("data-state", "mixed");
   });
 
@@ -609,9 +610,9 @@ describe("BatchFileList", () => {
     );
 
     mockElementDragTarget(screen.getByTestId("media-group-Work"), { top: -100, height: 80 });
-    fireEvent.pointerDown(screen.getByLabelText("Reorder folder Trip"));
-    firePointerMove(screen.getByLabelText("Reorder folder Trip"), { clientX: 20, clientY: 170 });
-    fireEvent.pointerUp(screen.getByLabelText("Reorder folder Trip"));
+    fireEvent.pointerDown(screen.getByLabelText("Trip 폴더 순서 변경"));
+    firePointerMove(screen.getByLabelText("Trip 폴더 순서 변경"), { clientX: 20, clientY: 170 });
+    fireEvent.pointerUp(screen.getByLabelText("Trip 폴더 순서 변경"));
 
     expect(onReorderGroup).toHaveBeenCalledWith("Trip", "Work", "after");
   });
@@ -639,9 +640,9 @@ describe("BatchFileList", () => {
     );
 
     mockElementDragTarget(screen.getByTestId("media-group-Trip"), { top: 100, height: 80 });
-    fireEvent.pointerDown(screen.getByLabelText("Reorder group 개별 파일"));
-    firePointerMove(screen.getByLabelText("Reorder group 개별 파일"), { clientX: 20, clientY: 104 });
-    fireEvent.pointerUp(screen.getByLabelText("Reorder group 개별 파일"));
+    fireEvent.pointerDown(screen.getByLabelText("개별 파일 그룹 순서 변경"));
+    firePointerMove(screen.getByLabelText("개별 파일 그룹 순서 변경"), { clientX: 20, clientY: 104 });
+    fireEvent.pointerUp(screen.getByLabelText("개별 파일 그룹 순서 변경"));
 
     expect(onReorderGroup).toHaveBeenCalledWith("__loose_media__", "Trip", "before");
   });
@@ -692,11 +693,11 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Collapse folder Trip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 접기" }));
     expect(screen.queryByTestId("media-row-a")).not.toBeInTheDocument();
     expect(screen.queryByTestId("media-row-b")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Expand folder Trip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 펼치기" }));
     expect(screen.getByTestId("media-row-a")).toBeInTheDocument();
     expect(screen.getByTestId("media-row-b")).toBeInTheDocument();
   });
@@ -720,10 +721,10 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Collapse group 개별 파일" }));
+    fireEvent.click(screen.getByRole("button", { name: "개별 파일 그룹 접기" }));
     expect(screen.queryByTestId("media-row-b")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Expand group 개별 파일" }));
+    fireEvent.click(screen.getByRole("button", { name: "개별 파일 그룹 펼치기" }));
     expect(screen.getByTestId("media-row-b")).toBeInTheDocument();
   });
 
@@ -749,7 +750,7 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select folder Trip" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Trip 폴더 선택" }));
 
     expect(onToggleChecked).toHaveBeenCalledTimes(2);
     expect(onToggleChecked).toHaveBeenCalledWith("a");
@@ -779,7 +780,7 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Deselect folder Trip" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Trip 폴더 선택" }));
 
     expect(onToggleChecked).toHaveBeenCalledTimes(2);
     expect(onToggleChecked).toHaveBeenCalledWith("a");
@@ -809,7 +810,7 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select group 개별 파일" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "개별 파일 그룹 선택" }));
 
     expect(onToggleChecked).toHaveBeenCalledTimes(2);
     expect(onToggleChecked).toHaveBeenCalledWith("b");
@@ -839,7 +840,7 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Deselect group 개별 파일" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "개별 파일 그룹 선택" }));
 
     expect(onToggleChecked).toHaveBeenCalledTimes(2);
     expect(onToggleChecked).toHaveBeenCalledWith("b");
@@ -866,7 +867,7 @@ describe("BatchFileList", () => {
       />,
     );
 
-    const checkbox = screen.getByRole("checkbox", { name: "Select folder Trip" });
+    const checkbox = screen.getByRole("checkbox", { name: "Trip 폴더 선택" });
     expect(checkbox).toHaveAttribute("aria-checked", "mixed");
     expect(screen.getByTestId("folder-checkbox-icon-Trip")).toHaveAttribute("data-state", "mixed");
   });
@@ -892,7 +893,7 @@ describe("BatchFileList", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select folder Trip" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Trip 폴더 선택" }));
 
     expect(onToggleChecked).toHaveBeenCalledTimes(1);
     expect(onToggleChecked).toHaveBeenCalledWith("b");
@@ -917,8 +918,8 @@ describe("BatchFileList", () => {
       />,
     );
 
-    expect(screen.getByAltText("photo.png preview")).toHaveAttribute("src", "blob:photo");
-    expect(screen.getByLabelText("clip.mp4 preview").tagName).toBe("VIDEO");
+    expect(screen.getByAltText("photo.png 썸네일")).toHaveAttribute("src", "blob:photo");
+    expect(screen.getByLabelText("clip.mp4 썸네일").tagName).toBe("VIDEO");
     expect(screen.queryByText("image")).not.toBeInTheDocument();
     expect(screen.getByTestId("mime-pill-image")).toHaveTextContent("image/jpeg");
   });
@@ -947,7 +948,7 @@ describe("BatchFileList", () => {
       />,
     );
 
-    expect(screen.getByTestId("media-row-a")).toHaveClass("border-destructive");
+    expect(screen.getByTestId("media-row-a")).toHaveTextContent("지원하지 않는 파일 형식입니다.");
   });
 });
 
@@ -1028,17 +1029,17 @@ function createItem(
 }
 
 describe("BatchFileList - 선택·삭제 액션 배치", () => {
-  it("전체 선택 버튼에 아이콘이 있고 전체 삭제가 그 오른쪽에 와야 한다", () => {
-    const onClearAll = vi.fn();
+  function renderCheckedToolbar(items: UploadedMedia[], checkedIds: string[]) {
+    const onRemoveChecked = vi.fn();
 
     render(
       <BatchFileList
-        items={[createItem("a", "a.png")]}
-        checkedIds={new Set()}
+        items={items}
+        checkedIds={new Set(checkedIds)}
         onSelect={vi.fn()}
         onToggleChecked={vi.fn()}
         onToggleAll={vi.fn()}
-        onClearAll={onClearAll}
+        onRemoveChecked={onRemoveChecked}
         onReorder={vi.fn()}
         onDownload={vi.fn()}
         onRemove={vi.fn()}
@@ -1046,15 +1047,39 @@ describe("BatchFileList - 선택·삭제 액션 배치", () => {
       />,
     );
 
+    return { onRemoveChecked, removeChecked: screen.getByRole("button", { name: "선택 삭제" }) };
+  }
+
+  it("체크된 항목이 있을 때 선택 삭제를 누를 수 있어야 한다", () => {
+    const { onRemoveChecked, removeChecked } = renderCheckedToolbar([createItem("a", "a.png"), createItem("b", "b.png")], ["a"]);
+
+    fireEvent.click(removeChecked);
+
+    expect(onRemoveChecked).toHaveBeenCalledOnce();
+  });
+
+  it("전체 선택 버튼에 아이콘이 있고 선택 삭제가 그 오른쪽에 와야 한다", () => {
+    const { removeChecked } = renderCheckedToolbar([createItem("a", "a.png")], []);
     const selectAll = screen.getByRole("button", { name: "전체 선택" });
-    const clearAll = screen.getByRole("button", { name: "Clear all source media" });
 
     expect(selectAll.querySelector("svg")).toBeInTheDocument();
-    // 문서 순서상 전체 삭제가 전체 선택 뒤에 와야 합니다.
-    expect(selectAll.compareDocumentPosition(clearAll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 문서 순서상 선택 삭제가 전체 선택 뒤에 와야 합니다.
+    expect(selectAll.compareDocumentPosition(removeChecked) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 
-    fireEvent.click(clearAll);
-    expect(onClearAll).toHaveBeenCalledOnce();
+  it("체크된 항목이 없을 때 선택 삭제를 비활성화해야 한다", () => {
+    const { removeChecked } = renderCheckedToolbar([createItem("a", "a.png")], []);
+
+    expect(removeChecked).toBeDisabled();
+  });
+
+  it.each(["pending", "processing"] as const)("체크된 항목이 %s 상태일 때 선택 삭제를 비활성화해야 한다", (status) => {
+    const { removeChecked } = renderCheckedToolbar(
+      [{ ...createItem("a", "a.png"), status }, createItem("b", "b.png")],
+      ["a", "b"],
+    );
+
+    expect(removeChecked).toBeDisabled();
   });
 
   it("항목이 없으면 선택·삭제 툴바를 그리지 않아야 한다", () => {
@@ -1065,7 +1090,7 @@ describe("BatchFileList - 선택·삭제 액션 배치", () => {
         onSelect={vi.fn()}
         onToggleChecked={vi.fn()}
         onToggleAll={vi.fn()}
-        onClearAll={vi.fn()}
+        onRemoveChecked={vi.fn()}
         onReorder={vi.fn()}
         onDownload={vi.fn()}
         onRemove={vi.fn()}
@@ -1073,7 +1098,274 @@ describe("BatchFileList - 선택·삭제 액션 배치", () => {
       />,
     );
 
-    expect(screen.queryByRole("button", { name: "Clear all source media" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "선택 삭제" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "전체 선택" })).not.toBeInTheDocument();
+  });
+});
+
+describe("BatchFileList - 하위 폴더 소제목", () => {
+  const nestedItems = [
+    createItem("a", "a.png", 0, false, "Trip/Day1/a.png"),
+    createItem("b", "b.png", 0, false, "Trip/Day1/b.png"),
+    createItem("c", "c.png", 0, false, "Trip/Day2/Night/c.png"),
+    createItem("cover", "cover.png", 0, false, "Trip/cover.png"),
+  ];
+
+  function renderList(items: UploadedMedia[], checkedIds: string[] = []) {
+    const onToggleChecked = vi.fn();
+    const onReorder = vi.fn();
+
+    render(
+      <BatchFileList
+        items={items}
+        checkedIds={new Set(checkedIds)}
+        onSelect={vi.fn()}
+        onToggleChecked={onToggleChecked}
+        onToggleAll={vi.fn()}
+        onReorder={onReorder}
+        onDownload={vi.fn()}
+        onRemove={vi.fn()}
+        onRemoveFolder={vi.fn()}
+      />,
+    );
+
+    return { onReorder, onToggleChecked };
+  }
+
+  const visibleFolders = () => screen.queryAllByRole("group").map((folder) => folder.getAttribute("aria-label"));
+  const visibleRows = () => screen.queryAllByRole("listitem").map((row) => row.id.replace("media-row-", ""));
+
+  it("하위 폴더가 있을 때 최상위 폴더부터의 경로로 소제목을 보여야 한다", () => {
+    renderList(nestedItems);
+
+    expect(screen.getAllByRole("button", { name: / 그룹 삭제$/ })).toHaveLength(1);
+    expect(screen.getByRole("group", { name: "Trip/Day1" })).toHaveTextContent("2개 항목");
+    expect(screen.getByText("Trip/Day1")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Trip/Day2" })).toHaveTextContent("1개 항목");
+    expect(screen.getByRole("group", { name: "Trip/Day2/Night" })).toHaveTextContent("1개 항목");
+    expect(visibleRows()).toEqual(["cover", "a", "b", "c"]);
+  });
+
+  it("폴더가 깊을수록 더 들여쓰되 3단계부터는 더 밀지 않아야 한다", () => {
+    renderList([
+      createItem("a", "a.png", 0, false, "dev/dev2/a.png"),
+      createItem("b", "b.png", 0, false, "dev/dev2/dev3/b.png"),
+      createItem("c", "c.png", 0, false, "dev/dev2/dev3/dev4/c.png"),
+      createItem("d", "d.png", 0, false, "dev/dev2/dev3/dev4/dev5/d.png"),
+    ]);
+
+    expect(screen.getByRole("group", { name: "dev/dev2" }).style.getPropertyValue("--depth")).toBe("1");
+    expect(screen.getByRole("group", { name: "dev/dev2/dev3" }).style.getPropertyValue("--depth")).toBe("2");
+    expect(screen.getByRole("group", { name: "dev/dev2/dev3/dev4" }).style.getPropertyValue("--depth")).toBe("3");
+    expect(screen.getByRole("group", { name: "dev/dev2/dev3/dev4/dev5" }).style.getPropertyValue("--depth")).toBe("3");
+  });
+
+  it("최상위 폴더가 여러 개면 폴더마다 다른 색을 입혀야 한다", () => {
+    renderList([
+      createItem("a", "a.png", 0, false, "Trip/a.png"),
+      createItem("b", "b.png", 0, false, "Work/b.png"),
+      createItem("c", "c.png"),
+    ]);
+    const hueOf = (key: string) => screen.getByTestId(`media-group-${key}`).style.getPropertyValue("--tint-hue");
+
+    expect(hueOf("Trip")).not.toBe("");
+    expect(hueOf("Work")).not.toBe("");
+    expect(hueOf("Trip")).not.toBe(hueOf("Work"));
+    // 폴더가 아닌 개별 파일 묶음은 색을 입히지 않습니다.
+    expect(hueOf("__loose_media__")).toBe("");
+  });
+
+  it("최상위 폴더가 하나면 구분할 대상이 없으므로 색을 입히지 않아야 한다", () => {
+    renderList(nestedItems);
+
+    expect(screen.getByTestId("media-group-Trip").style.getPropertyValue("--tint-hue")).toBe("");
+  });
+
+  it("소제목을 접으면 그 하위 폴더의 파일만 숨겨야 한다", () => {
+    renderList(nestedItems);
+    fireEvent.click(screen.getByRole("button", { name: "Trip/Day1 하위 폴더 접기" }));
+
+    expect(visibleRows()).toEqual(["cover", "c"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Trip/Day1 하위 폴더 펼치기" }));
+    expect(visibleRows()).toEqual(["cover", "a", "b", "c"]);
+  });
+
+  it("하위 폴더를 접으면 안쪽 폴더까지 함께 숨겨야 한다", () => {
+    renderList(nestedItems);
+    fireEvent.click(screen.getByRole("button", { name: "Trip/Day2 하위 폴더 접기" }));
+
+    expect(visibleFolders()).toEqual(["Trip/Day1", "Trip/Day2"]);
+    expect(visibleRows()).toEqual(["cover", "a", "b"]);
+  });
+
+  it("최상위 폴더를 접으면 하위 폴더도 접힌 채 이름은 남아야 한다", () => {
+    renderList(nestedItems);
+    fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 접기" }));
+
+    expect(visibleFolders()).toEqual(["Trip/Day1", "Trip/Day2", "Trip/Day2/Night"]);
+    expect(screen.getAllByRole("button", { name: /하위 폴더 펼치기$/ })).toHaveLength(3);
+    expect(visibleRows()).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 펼치기" }));
+    expect(visibleRows()).toEqual(["cover", "a", "b", "c"]);
+  });
+
+  it("최상위 폴더를 접어도 다른 그룹은 그대로 두어야 한다", () => {
+    renderList([...nestedItems, createItem("other", "other.png", 0, false, "Work/Sub/other.png")]);
+    fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 접기" }));
+
+    expect(visibleRows()).toEqual(["other"]);
+  });
+
+  it("그룹 접기를 누르면 파일만 숨기고 폴더 구조는 남겨야 한다", () => {
+    renderList(nestedItems);
+    fireEvent.click(screen.getByRole("button", { name: "그룹 접기" }));
+
+    expect(visibleFolders()).toEqual(["Trip/Day1", "Trip/Day2", "Trip/Day2/Night"]);
+    expect(visibleRows()).toEqual([]);
+  });
+
+  it("그룹 접기 뒤 폴더 하나를 펼치면 그 폴더의 파일만 보여야 한다", () => {
+    renderList(nestedItems);
+    fireEvent.click(screen.getByRole("button", { name: "그룹 접기" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trip/Day1 하위 폴더 펼치기" }));
+    expect(visibleRows()).toEqual(["a", "b"]);
+  });
+
+  it("소제목 체크박스를 누르면 안쪽 폴더의 파일까지 체크해야 한다", () => {
+    const { onToggleChecked } = renderList([...nestedItems, createItem("d", "d.png", 0, false, "Trip/Day2/d.png")]);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Trip/Day2 하위 폴더 선택" }));
+    expect(onToggleChecked.mock.calls.flat().sort()).toEqual(["c", "d"]);
+  });
+
+  it("소제목 체크박스를 누르면 그 하위 폴더의 파일만 체크해야 한다", () => {
+    const { onToggleChecked } = renderList(nestedItems, ["a"]);
+    const checkbox = screen.getByRole("checkbox", { name: "Trip/Day1 하위 폴더 선택" });
+
+    expect(checkbox).toHaveAttribute("aria-checked", "mixed");
+    fireEvent.click(checkbox);
+    expect(onToggleChecked.mock.calls).toEqual([["b"]]);
+  });
+
+  it("그룹 접기 후 그룹 펼치기를 하면 접어 둔 하위 폴더도 펼쳐야 한다", () => {
+    renderList(nestedItems);
+    fireEvent.click(screen.getByRole("button", { name: "Trip/Day1 하위 폴더 접기" }));
+    fireEvent.click(screen.getByRole("button", { name: "그룹 접기" }));
+    expect(visibleRows()).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: "그룹 펼치기" }));
+    expect(visibleRows()).toEqual(["cover", "a", "b", "c"]);
+  });
+
+  it("같은 하위 폴더 안에서만 파일을 끌어 옮길 수 있어야 한다", () => {
+    const { onReorder } = renderList(nestedItems);
+    const handle = screen.getByLabelText("a.png 순서 변경");
+    const dragOver = (rowId: string) => {
+      mockElementDragTarget(screen.getByTestId(rowId), { top: 100, height: 40 });
+      fireEvent.pointerDown(handle, { pointerId: 1 });
+      firePointerMove(handle, { clientX: 20, clientY: 132 });
+      fireEvent.pointerUp(handle, { pointerId: 1 });
+    };
+
+    dragOver("media-row-c");
+    expect(onReorder).not.toHaveBeenCalled();
+
+    dragOver("media-row-b");
+    expect(onReorder).toHaveBeenCalledWith("a", "b", "after");
+  });
+
+  it("하위 폴더가 없을 때 소제목을 그리지 않아야 한다", () => {
+    renderList([createItem("a", "a.png", 0, false, "Trip/a.png"), createItem("loose", "loose.png")]);
+
+    expect(screen.queryByRole("button", { name: /하위 폴더/ })).not.toBeInTheDocument();
+    expect(visibleRows()).toEqual(["a", "loose"]);
+  });
+});
+
+describe("BatchFileList - 행 상태와 조작", () => {
+  function renderRow(item: UploadedMedia, onSelect = vi.fn()) {
+    render(
+      <BatchFileList
+        checkedIds={new Set()}
+        items={[item]}
+        onDownload={vi.fn()}
+        onRemove={vi.fn()}
+        onRemoveFolder={vi.fn()}
+        onReorder={vi.fn()}
+        onSelect={onSelect}
+        onToggleAll={vi.fn()}
+        onToggleChecked={vi.fn()}
+      />,
+    );
+
+    return onSelect;
+  }
+
+  it("변환 전에는 진행률 막대를 보이지 않아야 한다", () => {
+    renderRow(createItem("a", "sample.png"));
+
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("변환이 끝나면 완료 표시와 줄어든 용량을 보여야 한다", () => {
+    const item = createItem("a", "sample.png", 100, true);
+    renderRow({ ...item, size: 2048, result: { ...item.result!, size: 1024 } });
+
+    expect(screen.getByTestId("media-row-a")).toHaveTextContent("변환 완료");
+    expect(screen.getByTestId("media-row-a")).toHaveTextContent("50.0% 감소");
+  });
+
+  it("변환이 끝나도 진행률 자리를 그대로 써서 행 높이가 바뀌지 않아야 한다", () => {
+    const row = (item: UploadedMedia) => (
+      <BatchFileList
+        checkedIds={new Set()}
+        items={[item]}
+        onDownload={vi.fn()}
+        onRemove={vi.fn()}
+        onRemoveFolder={vi.fn()}
+        onReorder={vi.fn()}
+        onSelect={vi.fn()}
+        onToggleAll={vi.fn()}
+        onToggleChecked={vi.fn()}
+      />
+    );
+    const { rerender } = render(row({ ...createItem("a", "sample.png", 72), status: "processing" }));
+    const status = screen.getByTestId("media-status-a");
+    const bar = screen.getByRole("progressbar");
+
+    rerender(row(createItem("a", "sample.png", 100, true)));
+
+    // 같은 막대가 남아 있어야 끝까지 차오른 뒤 완료 표시로 넘어갈 수 있습니다.
+    expect(screen.getByTestId("media-status-a")).toBe(status);
+    expect(status).toContainElement(bar);
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(status).toHaveTextContent("변환 완료");
+  });
+
+  it("미리볼 수 없는 파일은 깨진 이미지 대신 파일 그림을 보여야 한다", () => {
+    renderRow({ ...createItem("a", "note.txt"), objectUrl: "" });
+
+    expect(screen.getByTestId("file-thumbnail-a")).toBeInTheDocument();
+    expect(screen.queryByAltText("note.txt 썸네일")).not.toBeInTheDocument();
+  });
+
+  it("순서 손잡이에서 손을 떼도 미리보기가 열리지 않아야 한다", () => {
+    const onSelect = renderRow(createItem("a", "sample.png"));
+
+    // 브라우저는 끌기를 끝낸 손잡이에도 click을 보냅니다.
+    fireEvent.click(screen.getByLabelText("sample.png 순서 변경"));
+
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("파일 이름을 누르면 이름 변경이 아니라 미리보기로 선택해야 한다", () => {
+    const onSelect = renderRow(createItem("a", "sample.png"));
+
+    fireEvent.click(screen.getByText("sample.png"));
+
+    expect(onSelect).toHaveBeenCalledWith("a");
+    expect(screen.queryByLabelText("sample.png 새 이름")).not.toBeInTheDocument();
   });
 });

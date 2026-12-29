@@ -1,28 +1,39 @@
 "use client";
 
-import { useRef, useState, type PointerEvent } from "react";
-import {
-  Check,
-  CheckCheck,
-  ChevronDown,
-  ChevronRight,
-  ChevronsDownUp,
-  ChevronsUpDown,
-  Download,
-  Files,
-  Folder,
-  GripVertical,
-  Minus,
-  SquareMinus,
-  Trash2,
-} from "lucide-react";
+import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { UploadedMedia } from "@/types/media";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CHECKBOX_BOX_CLASS, Checkbox } from "@/components/ui/checkbox";
+import {
+  CheckCircleIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  CollapseIcon,
+  DownloadIcon,
+  ErrorCircleIcon,
+  ExpandIcon,
+  FileIcon,
+  FilesIcon,
+  FolderIcon,
+  GripIcon,
+  MinusIcon,
+  PencilIcon,
+  PlayIcon,
+  SelectAllIcon,
+  SelectNoneIcon,
+  TrashIcon,
+} from "@/components/ui/icons";
 import { Progress } from "@/components/ui/progress";
-import { getFileRelativePath } from "@/lib/media/archive";
-import { groupMediaByFolder, type MediaFolderGroup } from "@/lib/media/folders";
-import { formatBytes } from "@/lib/media/format";
+import { ListMotion } from "@/features/media/list-motion";
+import { assignFolderTints, getFolderGuides, type FolderGuide } from "@/lib/media/folder-appearance";
+import {
+  getMediaFolderKey,
+  getMediaSubfolderPath,
+  groupItemsBySubfolder,
+  groupMediaByFolder,
+  type MediaFolderGroup,
+} from "@/lib/media/folders";
+import { formatBytes, formatPercentChange } from "@/lib/media/format";
 import type { ReorderPlacement } from "@/lib/media/reorder";
 import { cn } from "@/lib/utils";
 
@@ -33,8 +44,8 @@ type BatchFileListProps = {
   onSelect: (id: string) => void;
   onToggleChecked: (id: string) => void;
   onToggleAll: (checked: boolean) => void;
-  /** 소스 큐 전체 비우기. 선택 액션 옆에 함께 놓습니다. */
-  onClearAll?: () => void;
+  /** 체크된 항목 일괄 삭제. 선택 액션 옆에 함께 놓습니다. */
+  onRemoveChecked?: () => void;
   onReorder: (sourceId: string, targetId: string, placement?: ReorderPlacement) => void;
   onReorderGroup?: (sourceGroupKey: string, targetGroupKey: string, placement?: ReorderPlacement) => void;
   onRename?: (id: string, name: string) => void;
@@ -51,7 +62,7 @@ export function BatchFileList({
   onSelect,
   onToggleChecked,
   onToggleAll,
-  onClearAll,
+  onRemoveChecked,
   onReorder,
   onReorderGroup,
   onRename,
@@ -65,28 +76,69 @@ export function BatchFileList({
   const [itemDropTarget, setItemDropTarget] = useState<DropTarget>();
   const [groupDropTarget, setGroupDropTarget] = useState<DropTarget>();
   const listRef = useRef<HTMLDivElement>(null);
-  const [collapsedGroupKeys, setCollapsedGroupKeys] = useState<Set<string>>(() => new Set());
+  const [collapsedFolders, setCollapsedFolders] = useState<CollapsedFolders>(() => new Map());
   const [editingId, setEditingId] = useState<string>();
   const [editingName, setEditingName] = useState("");
   const [editingFolderKey, setEditingFolderKey] = useState<string>();
   const [editingFolderName, setEditingFolderName] = useState("");
+  const folderTintsRef = useRef<ReadonlyMap<string, number>>(new Map());
 
   if (items.length === 0) {
     return (
-      <div className="flex flex-1 items-center justify-center p-6 text-center text-sm leading-6 text-muted-foreground">
-        업로드한 파일과 폴더 항목이 여기에 표시됩니다. 항목이 많아지면 이 영역에서 스크롤됩니다.
+      <div className="flex flex-1 items-center justify-center p-6 text-center text-[15px] leading-6 text-muted-foreground">
+        추가한 파일과 폴더가 여기에 표시됩니다.
       </div>
     );
   }
 
   const selectedVisibleCount = items.filter((item) => checkedIds.has(item.id)).length;
   const allChecked = items.length > 0 && selectedVisibleCount === items.length;
-  const groups = groupMediaByFolder(items);
+  const isCheckedItemBusy = items.some(
+    (item) => checkedIds.has(item.id) && (item.status === "pending" || item.status === "processing"),
+  );
+  const groups = groupMediaByFolder(items).map((group) => {
+    const subfolders = groupItemsBySubfolder(group.items);
+
+    return {
+      ...group,
+      subfolders,
+      folderKeys: [group.key, ...subfolders.map(({ path }) => getFolderKey(group.key, path))],
+    };
+  });
+  const folderKeys = groups.flatMap((group) => group.folderKeys);
+  const topFolderKeys = groups.filter((group) => group.isFolder).map((group) => group.key);
+  const folderTints = assignFolderTints(topFolderKeys, folderTintsRef.current);
+
+  // 직전 색을 이어받아야 순서가 바뀌거나 폴더가 지워져도 남은 폴더의 색이 그대로입니다.
+  folderTintsRef.current = folderTints;
+
   const shouldShowGroupHeaders = groups.length > 1 || groups.some((group) => group.isFolder);
-  const areAllGroupsCollapsed = groups.length > 0 && groups.every((group) => collapsedGroupKeys.has(group.key));
+  const areAllGroupsCollapsed = folderKeys.every((key) => collapsedFolders.has(key));
   const toggleAllGroups = () => {
     // 접을 때 키를 새로 만들어, 사라진 그룹의 잔여 키가 쌓이지 않게 합니다.
-    setCollapsedGroupKeys(areAllGroupsCollapsed ? new Set() : new Set(groups.map((group) => group.key)));
+    setCollapsedFolders(new Map(areAllGroupsCollapsed ? [] : folderKeys.map((key) => [key, "files"])));
+  };
+  /** 최상위 폴더는 그룹 접기와 똑같이, 안쪽 폴더를 접힌 채로 남기고 한꺼번에 여닫습니다. */
+  const toggleGroupCollapsed = (group: { key: string; folderKeys: string[] }) => {
+    setCollapsedFolders((current) => {
+      const next = new Map(current);
+      const isCollapsed = current.has(group.key);
+
+      group.folderKeys.forEach((key) => (isCollapsed ? next.delete(key) : next.set(key, "files")));
+
+      return next;
+    });
+  };
+  const toggleSubfolderCollapsed = (key: string) => {
+    setCollapsedFolders((current) => {
+      const next = new Map(current);
+
+      if (!next.delete(key)) {
+        next.set(key, "all");
+      }
+
+      return next;
+    });
   };
   const startRename = (item: UploadedMedia) => {
     setEditingId(item.id);
@@ -138,7 +190,7 @@ export function BatchFileList({
 
     // 유효한 자리일 때만 갱신합니다. 자기 행 위를 지날 때 지워버리면
     // 자동 스크롤로 목록이 밀리는 순간 목표를 잃어 아무 데도 못 놓습니다.
-    if (target && target.key !== sourceId) {
+    if (target && target.key !== sourceId && !isInOtherSubfolder(items, sourceId, target.key)) {
       setItemDropTarget(target);
     }
   };
@@ -175,415 +227,618 @@ export function BatchFileList({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border px-3 py-2">
-        <p className="truncate text-xs text-muted-foreground">{selectedVisibleCount}개 선택</p>
-        <div className="flex flex-wrap items-center justify-end gap-1">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-1 sm:px-5">
+        <p aria-live="polite" className="shrink-0 text-sm font-medium text-muted-foreground">
+          {selectedVisibleCount}개 선택
+        </p>
+        {/* 모바일에서는 아이콘을 빼서 세 버튼이 한 줄에 들어오게 합니다. */}
+        <div className="-mr-2 flex items-center justify-end sm:gap-1 max-sm:[&_svg]:hidden">
           {shouldShowGroupHeaders ? (
-            <Button
-              aria-label={areAllGroupsCollapsed ? "Expand all groups" : "Collapse all groups"}
-              className="h-8 px-2 text-xs"
-              size="sm"
-              variant="ghost"
-              onClick={toggleAllGroups}
-            >
-              {areAllGroupsCollapsed ? (
-                <ChevronsUpDown aria-hidden="true" data-icon="inline-start" className="text-accent-cyan" />
-              ) : (
-                <ChevronsDownUp aria-hidden="true" data-icon="inline-start" className="text-accent-cyan" />
-              )}
-              {areAllGroupsCollapsed ? "전체 펼치기" : "전체 접기"}
+            <Button className="px-2" size="sm" variant="ghost" onClick={toggleAllGroups}>
+              {areAllGroupsCollapsed ? <ExpandIcon /> : <CollapseIcon />}
+              {areAllGroupsCollapsed ? "그룹 펼치기" : "그룹 접기"}
             </Button>
           ) : null}
-          <Button className="h-8 px-2 text-xs" size="sm" variant="ghost" onClick={() => onToggleAll(!allChecked)}>
-            {allChecked ? (
-              <SquareMinus aria-hidden="true" data-icon="inline-start" className="text-warning" />
-            ) : (
-              <CheckCheck aria-hidden="true" data-icon="inline-start" className="text-link" />
-            )}
+          <Button className="px-2" size="sm" variant="ghost" onClick={() => onToggleAll(!allChecked)}>
+            {allChecked ? <SelectNoneIcon /> : <SelectAllIcon />}
             {allChecked ? "전체 해제" : "전체 선택"}
           </Button>
-          {onClearAll ? (
+          {onRemoveChecked ? (
             <Button
-              aria-label="Clear all source media"
-              className="h-8 px-2 text-xs hover:text-destructive"
+              className="px-2 text-destructive hover:bg-destructive-soft hover:text-destructive-deep"
+              disabled={selectedVisibleCount === 0 || isCheckedItemBusy}
               size="sm"
               variant="ghost"
-              onClick={onClearAll}
+              onClick={onRemoveChecked}
             >
-              <Trash2 aria-hidden="true" data-icon="inline-start" className="text-destructive" />
-              전체 삭제
+              <TrashIcon />
+              선택 삭제
             </Button>
           ) : null}
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3" ref={listRef}>
-        {groups.map((group) => (
-          <section
-            key={group.key}
-            className="flex flex-col gap-2"
-            data-media-group-key={group.key}
-            data-testid={`media-group-${group.key}`}
-            onPointerUp={cancelGroupDrag}
-            onPointerCancel={cancelGroupDrag}
-          >
-            {shouldShowGroupHeaders ? (
-              <div
-                className={cn(
-                  "flex min-h-10 items-center justify-between gap-2 rounded-sm border border-border bg-secondary/60 px-2 py-1.5",
-                  draggingGroupKey === group.key && "border-primary bg-primary/10",
-                  getDropIndicatorClass(groupDropTarget, group.key),
-                )}
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  {group.isFolder ? (
-                    <>
-                      <FolderCheckbox
-                        groupKey={group.key}
-                        isChecked={isGroupFullyChecked(group.items, checkedIds)}
-                        isMixed={isGroupPartiallyChecked(group.items, checkedIds)}
-                        label={group.label}
-                        target="folder"
-                        onToggle={() => {
-                          toggleGroupChecked(group.items, checkedIds, onToggleChecked);
-                        }}
-                      />
-                      <GroupDragHandle
-                        groupKey={group.key}
-                        label={group.label}
-                        prefix="folder"
-                        onDragStart={setDraggingGroupKey}
-                        onDragMove={handleGroupDragMove}
-                        onDrop={commitGroupDrag}
-                        onDragCancel={cancelGroupDrag}
-                      />
-                      <Button
-                        aria-expanded={!collapsedGroupKeys.has(group.key)}
-                        aria-label={`${collapsedGroupKeys.has(group.key) ? "Expand" : "Collapse"} folder ${group.label}`}
-                        className="size-7 shrink-0"
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => {
-                          setCollapsedGroupKeys((current) => {
-                            const next = new Set(current);
+      <ListMotion
+        className="flex flex-col gap-3 px-2 pb-3 pt-1 [scrollbar-gutter:stable] sm:px-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
+        foldKey={[...collapsedFolders].map((entry) => entry.join(":")).join()}
+        layoutKey={items.map((item) => item.id).join()}
+        listRef={listRef}
+      >
+        {groups.map((group) => {
+          const isCollapsed = collapsedFolders.has(group.key);
+          const kind = group.isFolder ? "폴더" : "그룹";
+          const GroupIcon = group.isFolder ? FolderIcon : FilesIcon;
+          // 폴더가 하나뿐이면 구분할 대상이 없어 색을 입히지 않습니다.
+          const tintHue = topFolderKeys.length > 1 ? folderTints.get(group.key) : undefined;
+          const visibleSubfolders = group.subfolders.filter(
+            ({ path }) => !isInsideCollapsedFolder(collapsedFolders, group.key, path),
+          );
+          const guides = getFolderGuides(visibleSubfolders.map(({ path }) => path));
 
-                            if (next.has(group.key)) {
-                              next.delete(group.key);
-                            } else {
-                              next.add(group.key);
-                            }
-
-                            return next;
-                          });
-                        }}
-                      >
-                        {collapsedGroupKeys.has(group.key) ? (
-                          <ChevronRight aria-hidden="true" className="size-4" />
-                        ) : (
-                          <ChevronDown aria-hidden="true" className="size-4" />
-                        )}
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <FolderCheckbox
-                        groupKey={group.key}
-                        isChecked={isGroupFullyChecked(group.items, checkedIds)}
-                        isMixed={isGroupPartiallyChecked(group.items, checkedIds)}
-                        label={group.label}
-                        target="group"
-                        onToggle={() => {
-                          toggleGroupChecked(group.items, checkedIds, onToggleChecked);
-                        }}
-                      />
-                      <GroupDragHandle
-                        groupKey={group.key}
-                        label={group.label}
-                        prefix="group"
-                        onDragStart={setDraggingGroupKey}
-                        onDragMove={handleGroupDragMove}
-                        onDrop={commitGroupDrag}
-                        onDragCancel={cancelGroupDrag}
-                      />
-                      <Button
-                        aria-expanded={!collapsedGroupKeys.has(group.key)}
-                        aria-label={`${collapsedGroupKeys.has(group.key) ? "Expand" : "Collapse"} group ${group.label}`}
-                        className="size-7 shrink-0"
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => {
-                          setCollapsedGroupKeys((current) => {
-                            const next = new Set(current);
-
-                            if (next.has(group.key)) {
-                              next.delete(group.key);
-                            } else {
-                              next.add(group.key);
-                            }
-
-                            return next;
-                          });
-                        }}
-                      >
-                        {collapsedGroupKeys.has(group.key) ? (
-                          <ChevronRight aria-hidden="true" className="size-4" />
-                        ) : (
-                          <ChevronDown aria-hidden="true" className="size-4" />
-                        )}
-                      </Button>
-                    </>
+          return (
+            <section
+              key={group.key}
+              className={cn(
+                // 하위 폴더 한 단계의 폭. 태블릿은 목록이 좁아 데스크톱의 절반만 밉니다.
+                "flex flex-col gap-1 [--tree-step:16px] md:[--tree-step:8px] xl:[--tree-step:16px]",
+                tintHue !== undefined && "folder-tint",
+              )}
+              data-media-group-key={group.key}
+              data-testid={`media-group-${group.key}`}
+              style={tintHue === undefined ? undefined : ({ "--tint-hue": tintHue } as CSSProperties)}
+              onPointerUp={cancelGroupDrag}
+              onPointerCancel={cancelGroupDrag}
+            >
+              {shouldShowGroupHeaders ? (
+                <div
+                  className={cn(
+                    "group/head flex min-h-[52px] items-center gap-1 rounded-md bg-secondary py-1 pl-3 pr-1 transition-[background-color,box-shadow] duration-150",
+                    draggingGroupKey === group.key && "bg-link-soft",
+                    getDropIndicatorClass(groupDropTarget, group.key),
                   )}
-                  {/*
-                    * 그룹 아이콘은 이름 바로 왼쪽에 붙여 무엇의 이름인지 한눈에 보이게 합니다.
-                    * 업로드한 폴더는 폴더로, 폴더에 속하지 않은 파일 묶음은 낱장 파일로 구분합니다.
-                    */}
-                  {group.isFolder ? (
-                    <Folder
-                      aria-hidden="true"
-                      className="size-4 shrink-0 text-primary"
-                      data-testid={`folder-group-icon-${group.key}`}
-                    />
-                  ) : (
-                    <Files
-                      aria-hidden="true"
-                      className="size-4 shrink-0 text-muted-foreground"
-                      data-testid={`loose-group-icon-${group.key}`}
-                    />
-                  )}
+                  data-motion-key={`group:${group.key}`}
+                >
+                  <FolderCheckbox
+                    groupKey={group.key}
+                    isChecked={isGroupFullyChecked(group.items, checkedIds)}
+                    isMixed={isGroupPartiallyChecked(group.items, checkedIds)}
+                    label={`${group.label} ${kind}`}
+                    onToggle={() => toggleGroupChecked(group.items, checkedIds, onToggleChecked)}
+                  />
+                  <GroupDragHandle
+                    groupKey={group.key}
+                    label={`${group.label} ${kind}`}
+                    onDragStart={setDraggingGroupKey}
+                    onDragMove={handleGroupDragMove}
+                    onDrop={commitGroupDrag}
+                    onDragCancel={cancelGroupDrag}
+                  />
                   {group.isFolder && editingFolderKey === group.key ? (
-                    <input
-                      aria-label={`Rename folder ${group.label}`}
-                      autoFocus
-                      className="h-7 min-w-0 flex-1 rounded-sm border border-primary bg-background px-2 text-xs font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    <NameInput
+                      label={`${group.label} 폴더 새 이름`}
                       value={editingFolderName}
-                      onBlur={() => commitFolderRename(group)}
-                      onChange={(event) => setEditingFolderName(event.target.value)}
-                      onClick={(event) => event.stopPropagation()}
-                      onKeyDown={(event) => {
-                        event.stopPropagation();
-
-                        if (event.key === "Enter") {
-                          commitFolderRename(group);
-                        }
-
-                        if (event.key === "Escape") {
-                          cancelFolderRename();
-                        }
-                      }}
-                      onPointerDown={(event) => event.stopPropagation()}
+                      onCancel={cancelFolderRename}
+                      onChange={setEditingFolderName}
+                      onCommit={() => commitFolderRename(group)}
                     />
                   ) : (
-                    <button
-                      aria-label={group.isFolder ? `Edit folder name ${group.label}` : undefined}
-                      className="flex min-w-0 items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
-                      disabled={!group.isFolder}
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-
-                        if (group.isFolder) {
-                          startFolderRename(group);
-                        }
-                      }}
-                      onPointerDown={(event) => event.stopPropagation()}
-                    >
-                      <p className="truncate text-xs font-semibold">{group.label}</p>
-                    </button>
-                  )}
-                  <Badge className="shrink-0" variant={group.isFolder ? "success" : "secondary"}>
-                    {group.items.length}개 항목
-                  </Badge>
-                </div>
-                {group.isFolder ? (
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      aria-label={`Delete folder ${group.label}`}
-                      className="h-7 px-2 text-xs hover:text-destructive"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => onRemoveFolder(group.key)}
-                    >
-                      <Trash2 data-icon="inline-start" />
-                      그룹 삭제
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-            {collapsedGroupKeys.has(group.key)
-              ? null
-              : group.items.map((item) => {
-                  const relativePath = getFileRelativePath(item.file);
-                  const isChecked = checkedIds.has(item.id);
-                  const isBusy = item.status === "pending" || item.status === "processing";
-                  const canDownload = Boolean(item.result) && !isBusy;
-
-                  return (
-                    <div
-                      id={`media-row-${item.id}`}
-                      key={item.id}
-                      data-media-row-id={item.id}
-                      data-testid={`media-row-${item.id}`}
-                      role="listitem"
-                      tabIndex={0}
-                      onClick={() => onSelect(item.id)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
-                          onSelect(item.id);
-                        }
-                      }}
-                      onPointerUp={cancelItemDrag}
-                      onPointerCancel={cancelItemDrag}
-                      className={cn(
-                        // 체크박스·핸들·액션을 행 세로 가운데에 맞춥니다. mt-* 로 눈대중 보정하던 것을 대체합니다.
-                        "group relative grid w-full cursor-pointer grid-cols-[28px_24px_minmax(0,1fr)_auto] items-center gap-2 rounded-md border border-border bg-background p-2 transition-[border-color,background-color,transform] duration-150 ease-out hover:border-foreground/30 hover:bg-secondary/60 active:scale-[0.995] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        selectedId === item.id && "border-primary bg-secondary",
-                        draggingId === item.id && "border-primary bg-primary/10",
-                        getDropIndicatorClass(itemDropTarget, item.id),
-                        item.error?.code === "unsupported_file_type" && "border-destructive bg-destructive/5",
-                      )}
-                    >
-                      <input
-                        aria-label={`Select ${item.name}`}
-                        checked={isChecked}
-                        className="size-4 cursor-pointer justify-self-center rounded-sm border border-input accent-primary"
-                        type="checkbox"
-                        onChange={() => onToggleChecked(item.id)}
-                        onClick={(event) => event.stopPropagation()}
-                        onPointerDown={(event) => event.stopPropagation()}
-                      />
-                      <button
-                        aria-label={`Reorder ${item.name}`}
-                        className={cn(DRAG_HANDLE_HIT_AREA, "size-6 hover:bg-secondary")}
-                        type="button"
-                        onPointerDown={(event) => {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          setDraggingId(item.id);
-                          event.currentTarget.setPointerCapture?.(event.pointerId);
-                        }}
-                        onPointerMove={(event) => {
-                          if (draggingId === item.id) {
-                            handleItemDragMove(event, item.id);
-                          }
-                        }}
-                        onPointerUp={(event) => {
-                          event.stopPropagation();
-                          commitItemDrag(item.id);
-                        }}
-                        onPointerCancel={cancelItemDrag}
-                        onLostPointerCapture={cancelItemDrag}
+                    <>
+                      <FolderToggle
+                        isCollapsed={isCollapsed}
+                        label={`${group.label} ${kind}`}
+                        onToggle={() => toggleGroupCollapsed(group)}
                       >
-                        <GripVertical aria-hidden="true" className="size-4" />
-                      </button>
-                      <div className="flex min-w-0 items-start gap-3 rounded-sm p-1 text-left">
-                        <button
-                          aria-label={`Open ${item.name}`}
-                          className="shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onSelect(item.id);
+                        <GroupIcon
+                          aria-hidden="true"
+                          className={cn(
+                            "size-[18px] shrink-0",
+                            // 모바일에서는 이름에 폭을 주려고 숨기지만, 색으로 구분하는 폴더는 남깁니다.
+                            tintHue === undefined && "max-sm:hidden",
+                            group.isFolder ? "text-[hsl(var(--folder))]" : "text-muted-foreground",
+                          )}
+                          data-testid={`${group.isFolder ? "folder" : "loose"}-group-icon-${group.key}`}
+                        />
+                        <span className="min-w-0 truncate text-[15px] font-bold text-ink">{group.label}</span>
+                        <ItemCount count={group.items.length} />
+                      </FolderToggle>
+                      {group.isFolder ? (
+                        <>
+                          <RenameButton
+                            className="group-hover/head:opacity-100"
+                            label={`${group.label} 폴더 이름 변경`}
+                            onClick={() => startFolderRename(group)}
+                          />
+                          <Button
+                            aria-label={`${group.label} 그룹 삭제`}
+                            className="ml-auto px-2 text-muted-foreground hover:bg-destructive-soft hover:text-destructive-deep max-sm:w-11"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => onRemoveFolder(group.key)}
+                          >
+                            <TrashIcon />
+                            <span className="max-sm:hidden">그룹 삭제</span>
+                          </Button>
+                        </>
+                      ) : null}
+                    </>
+                  )}
+                </div>
+              ) : null}
+              {visibleSubfolders.map((subfolder, index) => {
+                const subfolderKey = getFolderKey(group.key, subfolder.path);
+
+                return (
+                  <SubfolderSection
+                    key={subfolderKey}
+                    checkedIds={checkedIds}
+                    guide={guides[index]}
+                    isCollapsed={collapsedFolders.has(subfolderKey)}
+                    items={subfolder.allItems}
+                    label={subfolder.path && `${group.label}/${subfolder.path}`}
+                    sectionKey={subfolderKey}
+                    onToggleChecked={onToggleChecked}
+                    onToggleCollapsed={() => toggleSubfolderCollapsed(subfolderKey)}
+                  >
+                    {subfolder.items.map((item) => {
+                      const isChecked = checkedIds.has(item.id);
+                      const isBusy = item.status === "pending" || item.status === "processing";
+                      const canDownload = Boolean(item.result) && !isBusy;
+                      const isUnsupported = item.error?.code === "unsupported_file_type";
+
+                      return (
+                        <div
+                          id={`media-row-${item.id}`}
+                          key={item.id}
+                          data-media-row-id={item.id}
+                          data-motion-key={item.id}
+                          data-testid={`media-row-${item.id}`}
+                          role="listitem"
+                          tabIndex={0}
+                          onClick={() => onSelect(item.id)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              onSelect(item.id);
+                            }
                           }}
-                          onPointerDown={(event) => event.stopPropagation()}
+                          onPointerUp={cancelItemDrag}
+                          onPointerCancel={cancelItemDrag}
+                          className={cn(
+                            "group/row relative flex w-full cursor-pointer items-center gap-1 rounded-md py-2 pr-1 transition-[background-color,box-shadow] duration-150 hover:bg-secondary/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-2",
+                            isUnsupported && "bg-destructive-soft/60",
+                            // 모바일에서는 미리보기가 시트로 따로 떠서, 옆 칸과 짝을 보여줄 때만 강조합니다.
+                            selectedId === item.id && "md:bg-link-soft md:hover:bg-link-soft",
+                            draggingId === item.id && "bg-link-soft",
+                            getDropIndicatorClass(itemDropTarget, item.id),
+                          )}
                         >
-                          <MediaThumbnail item={item} />
-                        </button>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex min-w-0 items-center gap-2">
+                          {/* 네모는 20px이지만 이름표가 감싸는 44px 어디를 눌러도 체크됩니다. */}
+                          <label
+                            className="grid size-11 shrink-0 cursor-pointer place-items-center xl:size-10"
+                            onClick={(event) => event.stopPropagation()}
+                            onPointerDown={(event) => event.stopPropagation()}
+                          >
+                            <Checkbox
+                              aria-label={`${item.name} 선택`}
+                              checked={isChecked}
+                              onChange={() => onToggleChecked(item.id)}
+                            />
+                          </label>
+                          <button
+                            aria-label={`${item.name} 순서 변경`}
+                            className={DRAG_HANDLE_HIT_AREA}
+                            type="button"
+                            onClick={(event) => event.stopPropagation()}
+                            onPointerDown={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              setDraggingId(item.id);
+                              event.currentTarget.setPointerCapture?.(event.pointerId);
+                            }}
+                            onPointerMove={(event) => {
+                              if (draggingId === item.id) {
+                                handleItemDragMove(event, item.id);
+                              }
+                            }}
+                            onPointerUp={(event) => {
+                              event.stopPropagation();
+                              commitItemDrag(item.id);
+                            }}
+                            onPointerCancel={cancelItemDrag}
+                            onLostPointerCapture={cancelItemDrag}
+                          >
+                            <GripIcon className="size-4" />
+                          </button>
+                          <button
+                            aria-label={`${item.name} 미리보기`}
+                            className="shrink-0 rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onSelect(item.id);
+                            }}
+                            onPointerDown={(event) => event.stopPropagation()}
+                          >
+                            <MediaThumbnail item={item} />
+                          </button>
+                          <div className="ml-1 min-w-0 flex-1">
                             {editingId === item.id ? (
-                              <input
-                                aria-label={`Rename ${item.name}`}
-                                autoFocus
-                                className="h-7 min-w-0 flex-1 rounded-sm border border-primary bg-background px-2 text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              <NameInput
+                                label={`${item.name} 새 이름`}
                                 value={editingName}
-                                onBlur={() => commitRename(item)}
-                                onChange={(event) => setEditingName(event.target.value)}
-                                onClick={(event) => event.stopPropagation()}
-                                onKeyDown={(event) => {
-                                  event.stopPropagation();
-
-                                  if (event.key === "Enter") {
-                                    commitRename(item);
-                                  }
-
-                                  if (event.key === "Escape") {
-                                    cancelRename();
-                                  }
-                                }}
-                                onPointerDown={(event) => event.stopPropagation()}
+                                onCancel={cancelRename}
+                                onChange={setEditingName}
+                                onCommit={() => commitRename(item)}
                               />
                             ) : (
-                              <button
-                                aria-label={`Edit filename ${item.name}`}
-                                className="min-w-0 truncate rounded-sm text-left text-sm font-medium text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                type="button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  startRename(item);
-                                }}
-                                onPointerDown={(event) => event.stopPropagation()}
-                              >
-                                {item.name}
-                              </button>
+                              <div className="flex min-w-0 items-center gap-1">
+                                <span
+                                  className="line-clamp-2 min-w-0 break-all text-[15px] font-semibold leading-5 text-ink"
+                                  title={item.name}
+                                >
+                                  {item.name}
+                                </span>
+                                <RenameButton
+                                  className="group-hover/row:opacity-100"
+                                  label={`${item.name} 이름 변경`}
+                                  onClick={() => startRename(item)}
+                                />
+                              </div>
                             )}
+                            <RowStatus isBusy={isBusy} item={item} />
                           </div>
-                          <div className="mt-1 flex min-w-0 items-center gap-2">
-                            <p className="font-brand-mono shrink-0 text-xs text-muted-foreground">{formatBytes(item.size)}</p>
-                            <MimePill item={item} />
-                          </div>
-                          {relativePath ? (
-                            <p className="font-brand-mono mt-1 truncate text-[11px] text-muted-foreground">{relativePath}</p>
-                          ) : null}
-                          <div className="mt-2 flex items-center gap-2">
-                            <Progress value={item.progress} />
-                            <span className="font-brand-mono w-9 shrink-0 text-right text-[11px] text-muted-foreground">
-                              {item.progress}%
-                            </span>
+                          <div className="flex shrink-0 items-center">
+                            {/* 좁은 화면에서는 변환 뒤에 버튼이 끼어들어 이름이 밀리지 않도록 미리보기의 결과 칸에 둡니다. */}
+                            <Button
+                              aria-label={`${item.name} 다운로드`}
+                              className="hover:bg-link-soft hover:text-link-deep max-xl:hidden"
+                              disabled={!canDownload}
+                              size="icon"
+                              variant="ghost"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onDownload(item.id);
+                              }}
+                              onPointerDown={(event) => event.stopPropagation()}
+                            >
+                              <DownloadIcon />
+                            </Button>
+                            <Button
+                              aria-label={`${item.name} 삭제`}
+                              className="text-muted-foreground hover:bg-destructive-soft hover:text-destructive-deep"
+                              size="icon"
+                              variant="ghost"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onRemove(item.id);
+                              }}
+                              onPointerDown={(event) => event.stopPropagation()}
+                            >
+                              <TrashIcon />
+                            </Button>
                           </div>
                         </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        {/*
-                          * 호버 색은 버튼 기본 transition(color 150ms)을 타고 서서히 물듭니다.
-                          * 비활성 다운로드는 disabled:pointer-events-none 때문에 호버 자체가 안 걸립니다.
-                          */}
-                        <Button
-                          aria-label={`Download ${item.name}`}
-                          className="hover:text-link"
-                          disabled={!canDownload}
-                          size="icon"
-                          variant="ghost"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onDownload(item.id);
-                          }}
-                          onPointerDown={(event) => event.stopPropagation()}
-                        >
-                          <Download data-icon="inline-start" />
-                        </Button>
-                        <Button
-                          aria-label={`Remove ${item.name}`}
-                          className="hover:text-destructive"
-                          size="icon"
-                          variant="ghost"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onRemove(item.id);
-                          }}
-                          onPointerDown={(event) => event.stopPropagation()}
-                        >
-                          <Trash2 data-icon="inline-start" />
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-          </section>
-        ))}
-      </div>
+                      );
+                    })}
+                  </SubfolderSection>
+                );
+              })}
+            </section>
+          );
+        })}
+      </ListMotion>
     </div>
+  );
+}
+
+/**
+ * 이름 아래 한 줄. 변환 전에는 파일 정보, 변환 중에는 진행률, 끝나면 결과를 보여줍니다.
+ * 셋을 같은 칸에 겹쳐 두어 상태가 바뀌어도 행 높이가 그대로입니다.
+ */
+function RowStatus({ item, isBusy }: { item: UploadedMedia; isBusy: boolean }) {
+  const [wasBusy, setWasBusy] = useState(isBusy);
+
+  if (isBusy && !wasBusy) {
+    setWasBusy(true);
+  }
+
+  // 방금 끝난 행만 막대가 끝까지 찬 다음 결과로 넘어갑니다. 폴더를 다시 펼친 행은 바로 결과를 보여줍니다.
+  const isFinishing = wasBusy && !isBusy && Boolean(item.result);
+
+  return (
+    <div
+      className="mt-0.5 grid min-h-5 text-[13px] leading-5 text-muted-foreground [&>*]:col-start-1 [&>*]:row-start-1"
+      data-testid={`media-status-${item.id}`}
+    >
+      {isBusy || isFinishing ? (
+        <div
+          aria-hidden={isFinishing}
+          className={cn("flex h-5 items-center gap-2", isFinishing && "opacity-0 transition-opacity delay-[450ms] duration-200")}
+        >
+          <Progress aria-label={`${item.name} 변환 진행률`} value={item.progress} />
+          <span className="w-9 shrink-0 text-right font-semibold text-link">{item.progress}%</span>
+        </div>
+      ) : null}
+      {isBusy ? null : (
+        <div className={cn("min-w-0", isFinishing && "animate-fade [animation-delay:550ms] [animation-fill-mode:backwards]")}>
+          <RowSummary item={item} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RowSummary({ item }: { item: UploadedMedia }) {
+  if (item.result) {
+    return (
+      // 좁아서 다 들어가지 않으면 줄을 늘리지 않고 뒤쪽 값부터 감춥니다.
+      <p className="flex h-5 flex-wrap items-center gap-x-2 overflow-hidden">
+        <span className="inline-flex items-center gap-1 font-semibold text-success">
+          <CheckCircleIcon className="size-4" />
+          변환 완료
+        </span>
+        <span>{formatBytes(item.result.size)}</span>
+        <span>{formatPercentChange(item.size, item.result.size)}</span>
+      </p>
+    );
+  }
+
+  if (item.error) {
+    return (
+      <p className="flex items-start gap-1 text-destructive-deep">
+        <ErrorCircleIcon className="mt-0.5 size-4 shrink-0" />
+        {item.error.message}
+      </p>
+    );
+  }
+
+  return (
+    <p className="flex items-center gap-2">
+      <span className="shrink-0">{formatBytes(item.size)}</span>
+      <span className="truncate" data-testid={`mime-pill-${item.id}`}>
+        {item.mimeType || "알 수 없는 형식"}
+      </span>
+    </p>
+  );
+}
+
+/** 파일·폴더 이름을 그 자리에서 고치는 입력칸. Enter나 포커스 이동으로 저장하고 Escape로 취소합니다. */
+function NameInput({
+  label,
+  value,
+  onChange,
+  onCommit,
+  onCancel,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onCommit: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <input
+      aria-label={label}
+      autoFocus
+      className="h-11 w-full min-w-0 flex-1 rounded-sm bg-card px-3 text-base font-semibold text-ink outline-hidden ring-2 ring-ring xl:h-9 xl:text-[15px]"
+      value={value}
+      onBlur={onCommit}
+      onChange={(event) => onChange(event.target.value)}
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+
+        if (event.key === "Enter") {
+          onCommit();
+        }
+
+        if (event.key === "Escape") {
+          onCancel();
+        }
+      }}
+      onPointerDown={(event) => event.stopPropagation()}
+    />
+  );
+}
+
+/** 마우스가 있으면 행에 올렸을 때만, 터치 화면에서는 늘 보이는 이름 변경 버튼. */
+function RenameButton({ className, label, onClick }: { className: string; label: string; onClick: () => void }) {
+  return (
+    <button
+      aria-label={label}
+      className={cn(
+        "relative flex size-7 shrink-0 items-center justify-center rounded-xs text-muted-foreground transition-[background-color,color,opacity] duration-150 before:absolute before:-inset-2 before:content-[''] hover:bg-border hover:text-ink focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)]:opacity-0",
+        className,
+      )}
+      type="button"
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <PencilIcon className="size-3.5" />
+    </button>
+  );
+}
+
+/** 폴더 이름 전체가 여닫는 버튼입니다. 화살표만 누르게 하면 손가락으로 맞히기 어렵습니다. */
+function FolderToggle({
+  children,
+  isCollapsed,
+  label,
+  onToggle,
+}: {
+  children: ReactNode;
+  isCollapsed: boolean;
+  label: string;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      aria-expanded={!isCollapsed}
+      aria-label={`${label} ${isCollapsed ? "펼치기" : "접기"}`}
+      className="flex min-h-11 min-w-0 items-center gap-2 rounded-xs pr-1 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring xl:min-h-9"
+      type="button"
+      onClick={onToggle}
+    >
+      <ChevronRightIcon
+        className={cn(
+          "size-[18px] shrink-0 text-muted-foreground transition-transform duration-200 ease-soft",
+          !isCollapsed && "rotate-90",
+        )}
+      />
+      {children}
+    </button>
+  );
+}
+
+function ItemCount({ count }: { count: number }) {
+  return (
+    <span className="shrink-0 text-[13px] font-medium text-muted-foreground">
+      {count}개<span className="max-sm:hidden"> 항목</span>
+    </span>
+  );
+}
+
+/**
+ * 하위 폴더 왼쪽의 선. 단계(`--depth`)마다 `--tree-step`만큼 오른쪽에 있습니다.
+ * 위로 4px 더 올려 폴더 사이 간격(gap-1)을 메우므로 선이 끊기지 않습니다.
+ */
+const GUIDE_LINE_CLASS =
+  "pointer-events-none absolute -top-1 border-l-[1.5px] border-[hsl(var(--folder-line)/0.8)] max-sm:hidden";
+
+/**
+ * 최상위 그룹 안의 하위 폴더 한 구역. 소제목으로 그 폴더의 파일만 체크하거나 접습니다.
+ * `label`이 비어 있으면(최상위 폴더 바로 아래 파일·개별 파일) 소제목 없이 행만 그립니다.
+ */
+function SubfolderSection({
+  label,
+  sectionKey,
+  items,
+  checkedIds,
+  guide,
+  isCollapsed,
+  children,
+  onToggleChecked,
+  onToggleCollapsed,
+}: {
+  /** 최상위 폴더부터의 경로. 예: `dev/dev2` */
+  label: string;
+  sectionKey: string;
+  /** 안쪽 폴더까지 포함한 항목. 개수와 체크 범위에 씁니다. */
+  items: UploadedMedia[];
+  checkedIds: Set<string>;
+  /** 들여쓰기와 왼쪽 선. */
+  guide: FolderGuide;
+  isCollapsed: boolean;
+  children: ReactNode;
+  onToggleChecked: (id: string) => void;
+  onToggleCollapsed: () => void;
+}) {
+  // 안쪽 폴더가 있으면 파일도 그 폴더와 같은 자리로 밀어, 폴더로 내려가는 선이 체크박스와 겹치지 않게 합니다.
+  const rows = isCollapsed ? null : (
+    <div
+      className={cn(
+        "relative flex flex-col gap-0.5",
+        guide.childLevel && (guide.depth === 0 ? "sm:pl-[calc(var(--tree-step)+12px)]" : "sm:pl-[var(--tree-step)]"),
+      )}
+      role="list"
+    >
+      {guide.childLevel ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            GUIDE_LINE_CLASS,
+            "bottom-0",
+            guide.depth === 0 ? "left-[var(--tree-step)]" : "left-[calc(var(--tree-step)-12px)]",
+          )}
+        />
+      ) : null}
+      {children}
+    </div>
+  );
+
+  if (!label) {
+    return rows;
+  }
+
+  // 마지막 폴더의 선은 머리글로 꺾여 들어가므로 아래로 내려 긋지 않습니다.
+  const lineLevels = guide.isLast ? guide.openLevels : [...guide.openLevels, guide.depth];
+
+  return (
+    // 모바일은 행을 밀면 파일명이 잘려 소제목만 들여씁니다.
+    <div
+      aria-label={label}
+      className="relative flex flex-col gap-1 sm:pl-[calc(var(--depth)*var(--tree-step)+12px)]"
+      role="group"
+      style={{ "--depth": guide.depth } as CSSProperties}
+    >
+      {lineLevels.map((level) => (
+        <span
+          key={level}
+          aria-hidden="true"
+          className={cn(GUIDE_LINE_CLASS, "bottom-0 left-[calc(var(--level)*var(--tree-step))]")}
+          style={{ "--level": level } as CSSProperties}
+        />
+      ))}
+      <div
+        className="relative flex min-h-11 items-center gap-1 rounded-sm bg-secondary/60 pl-3 pr-3 max-sm:ml-[calc(var(--depth)*12px)] xl:min-h-10"
+        data-motion-key={`folder:${sectionKey}`}
+      >
+        {guide.isLast ? (
+          <span
+            aria-hidden="true"
+            className={cn(GUIDE_LINE_CLASS, "bottom-1/2 right-full w-3 rounded-bl-[10px] border-b-[1.5px]")}
+          />
+        ) : null}
+        <FolderCheckbox
+          groupKey={sectionKey}
+          isChecked={isGroupFullyChecked(items, checkedIds)}
+          isMixed={isGroupPartiallyChecked(items, checkedIds)}
+          label={`${label} 하위 폴더`}
+          onToggle={() => toggleGroupChecked(items, checkedIds, onToggleChecked)}
+        />
+        <FolderToggle isCollapsed={isCollapsed} label={`${label} 하위 폴더`} onToggle={onToggleCollapsed}>
+          <FolderIcon className="size-4 shrink-0 text-[hsl(var(--folder))] max-sm:hidden" />
+          {/* 경로는 끝부분이 폴더 이름이라 말줄임하지 않고 줄을 바꿉니다. */}
+          <span className="min-w-0 break-all py-1 text-sm font-semibold text-ink">{label}</span>
+          <ItemCount count={items.length} />
+        </FolderToggle>
+      </div>
+      {rows}
+    </div>
+  );
+}
+
+/**
+ * 접힌 폴더와 접힌 방식. 목록에 없으면 펼쳐진 폴더입니다.
+ * - `all`: 하위 폴더 하나를 접은 상태. 안쪽 폴더까지 숨깁니다.
+ * - `files`: 그룹 접기나 최상위 폴더 접기 상태. 구조를 한눈에 보도록 안쪽 폴더 이름은 남깁니다.
+ */
+type CollapsedFolders = Map<string, "all" | "files">;
+
+function getFolderKey(groupKey: string, path: string) {
+  return path ? `${groupKey}/${path}` : groupKey;
+}
+
+/** 바깥 폴더 중 하나라도 안쪽까지 접혀 있으면 이 폴더는 이름도 보이지 않아야 합니다. */
+function isInsideCollapsedFolder(collapsedFolders: CollapsedFolders, groupKey: string, path: string) {
+  const names = path.split("/");
+
+  return names.some((_, index) => collapsedFolders.get(getFolderKey(groupKey, names.slice(0, index).join("/"))) === "all");
+}
+
+/** 하위 폴더는 파일의 실제 경로라 다른 하위 폴더로는 옮겨지지 않습니다. 놓을 수 없는 자리를 걸러냅니다. */
+function isInOtherSubfolder(items: UploadedMedia[], sourceId: string, targetId: string) {
+  const source = items.find((item) => item.id === sourceId);
+  const target = items.find((item) => item.id === targetId);
+
+  return (
+    source !== undefined &&
+    target !== undefined &&
+    getMediaFolderKey(source.file) === getMediaFolderKey(target.file) &&
+    getMediaSubfolderPath(source.file) !== getMediaSubfolderPath(target.file)
   );
 }
 
@@ -609,7 +864,6 @@ function toggleGroupChecked(items: UploadedMedia[], checkedIds: Set<string>, onT
 function GroupDragHandle({
   groupKey,
   label,
-  prefix,
   onDragStart,
   onDragMove,
   onDrop,
@@ -617,7 +871,6 @@ function GroupDragHandle({
 }: {
   groupKey: string;
   label: string;
-  prefix: "folder" | "group";
   onDragStart: (groupKey: string) => void;
   onDragMove: (event: PointerEvent<HTMLElement>, groupKey: string) => void;
   /** 손을 뗐을 때. 여기서만 순서를 확정합니다. */
@@ -626,8 +879,8 @@ function GroupDragHandle({
 }) {
   return (
     <button
-      aria-label={`Reorder ${prefix} ${label}`}
-      className={cn(DRAG_HANDLE_HIT_AREA, "size-7 hover:bg-background")}
+      aria-label={`${label} 순서 변경`}
+      className={DRAG_HANDLE_HIT_AREA}
       type="button"
       onPointerDown={(event) => {
         event.preventDefault();
@@ -643,18 +896,18 @@ function GroupDragHandle({
       onPointerCancel={onDragCancel}
       onLostPointerCapture={onDragCancel}
     >
-      <GripVertical aria-hidden="true" className="size-4" />
+      <GripIcon className="size-4" />
     </button>
   );
 }
 
 /**
  * 드래그 핸들 공통 스타일.
- * 손가락으로 잡기엔 24~28px가 작아 ::before로 사방 8px을 더해 잡는 영역만 40px대로 넓힙니다.
+ * 손가락으로 잡기엔 28px이 작아 ::before로 사방 8px을 더해 잡는 영역만 44px로 넓힙니다.
  * 눈에 보이는 크기와 그리드 칸 폭은 그대로라 배치가 흔들리지 않습니다.
  */
 const DRAG_HANDLE_HIT_AREA =
-  "relative flex shrink-0 touch-none cursor-grab items-center justify-center rounded-sm text-muted-foreground hover:text-primary active:cursor-grabbing before:absolute before:-inset-2 before:content-['']";
+  "relative flex size-7 shrink-0 touch-none cursor-grab items-center justify-center rounded-xs text-faint transition-colors duration-150 before:absolute before:-inset-2 before:content-[''] hover:text-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing";
 
 /** 놓을 자리. 대상 행/그룹의 위(before)냐 아래(after)냐까지 담습니다. */
 type DropTarget = { key: string; placement: ReorderPlacement };
@@ -662,9 +915,12 @@ type DropTarget = { key: string; placement: ReorderPlacement };
 /** 목록 가장자리에서 이만큼 안쪽에 들어오면 스크롤을 시작합니다. */
 const AUTO_SCROLL_EDGE = 48;
 const AUTO_SCROLL_STEP = 14;
+/** 모바일에서 화면 아래를 가리는 고정 실행 바의 높이. 그 위에서부터 스크롤을 시작합니다. */
+const FIXED_BAR_HEIGHT = 190;
 
 /**
  * 화면 밖 위치로도 옮길 수 있게, 목록 위아래 끝에서 끌면 스크롤합니다.
+ * 모바일에서는 목록이 페이지와 함께 흐르므로 목록 대신 페이지를 밉니다.
  * ponytail: 포인터가 움직일 때만 한 칸씩 밉니다. 끝에 가만히 대고 있어도 계속 흐르게
  * 하려면 타이머가 필요한데, 그만한 값어치가 없어 살짝 움직이는 것으로 대신합니다.
  */
@@ -673,15 +929,20 @@ function autoScrollListEdge(list: HTMLDivElement | null, pointerY: number) {
     return;
   }
 
+  const page = document.scrollingElement;
+  const isPageScroll = getComputedStyle(list).overflowY === "visible" && page !== null;
+  const scroller = isPageScroll ? page : list;
   const rect = list.getBoundingClientRect();
+  const top = isPageScroll ? 0 : rect.top;
+  const bottom = isPageScroll ? window.innerHeight - FIXED_BAR_HEIGHT : rect.bottom;
 
-  if (pointerY < rect.top + AUTO_SCROLL_EDGE) {
-    list.scrollTop -= AUTO_SCROLL_STEP;
+  if (pointerY < top + AUTO_SCROLL_EDGE) {
+    scroller.scrollTop -= AUTO_SCROLL_STEP;
     return;
   }
 
-  if (pointerY > rect.bottom - AUTO_SCROLL_EDGE) {
-    list.scrollTop += AUTO_SCROLL_STEP;
+  if (pointerY > bottom - AUTO_SCROLL_EDGE) {
+    scroller.scrollTop += AUTO_SCROLL_STEP;
   }
 }
 
@@ -717,14 +978,12 @@ function FolderCheckbox({
   isChecked,
   isMixed,
   label,
-  target,
   onToggle,
 }: {
   groupKey: string;
   isChecked: boolean;
   isMixed: boolean;
   label: string;
-  target: "folder" | "group";
   onToggle: () => void;
 }) {
   const state = isMixed ? "mixed" : isChecked ? "checked" : "unchecked";
@@ -732,54 +991,59 @@ function FolderCheckbox({
   return (
     <button
       aria-checked={isMixed ? "mixed" : isChecked}
-      aria-label={`${isChecked ? "Deselect" : "Select"} ${target} ${label}`}
+      aria-label={`${label} 선택`}
       className={cn(
-        "flex size-4 shrink-0 items-center justify-center rounded-sm border text-[10px] transition-colors",
-        state === "unchecked" && "border-input bg-background text-transparent",
-        state !== "unchecked" && "border-primary bg-primary text-primary-foreground",
+        CHECKBOX_BOX_CLASS,
+        "relative mr-1 before:absolute before:-inset-3 before:content-[''] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+        state === "unchecked" ? "border-input text-transparent" : "border-primary bg-primary text-primary-foreground",
       )}
       role="checkbox"
       type="button"
       onClick={onToggle}
     >
       <span data-state={state} data-testid={`folder-checkbox-icon-${groupKey}`} className="flex items-center justify-center">
-        {state === "mixed" ? <Minus aria-hidden="true" className="size-3" /> : null}
-        {state === "checked" ? <Check aria-hidden="true" className="size-3" /> : null}
+        {state === "mixed" ? <MinusIcon className="size-3.5 animate-pop" strokeWidth={3.5} /> : null}
+        {state === "checked" ? <CheckIcon className="size-3.5 animate-pop" strokeWidth={3.5} /> : null}
       </span>
     </button>
   );
 }
 
-function MimePill({ item }: { item: UploadedMedia }) {
-  return (
-    <span
-      data-testid={`mime-pill-${item.id}`}
-      className={cn(
-        "font-brand-mono min-w-0 truncate rounded-sm border px-1.5 py-0.5 text-[11px] leading-4",
-        // 타입 구분은 색이 아니라 라벨로 합니다. accent는 chrome에 쓰지 않습니다.
-        "border-border bg-secondary text-body",
-      )}
-    >
-      {item.mimeType || "unknown MIME"}
-    </span>
-  );
-}
+/** 파일의 작은 그림. `src`를 주면 원본 대신 그 주소(변환 결과)를 그립니다. */
+export function MediaThumbnail({ item, src = item.objectUrl }: { item: UploadedMedia; src?: string }) {
+  // 360px보다 좁은 화면에서는 파일 이름이 한두 글자만 남지 않도록 줄입니다.
+  const className = "size-12 max-[359px]:size-10 shrink-0 overflow-hidden rounded-sm bg-secondary object-cover";
 
-function MediaThumbnail({ item }: { item: UploadedMedia }) {
-  const className = "mt-0.5 size-12 shrink-0 overflow-hidden rounded-sm border border-border bg-secondary object-cover";
-
-  if (item.type === "video") {
+  // 지원하지 않는 파일은 그릴 주소가 없어, 그대로 두면 깨진 이미지가 나옵니다.
+  if (!src) {
     return (
-      <video
-        aria-label={`${item.name} preview`}
-        className={className}
-        muted
-        playsInline
-        preload="metadata"
-        src={item.objectUrl}
-      />
+      <span
+        className={cn(className, "flex items-center justify-center text-destructive")}
+        data-testid={`file-thumbnail-${item.id}`}
+      >
+        <FileIcon />
+      </span>
     );
   }
 
-  return <img alt={`${item.name} preview`} className={className} src={item.objectUrl} />;
+  if (item.type === "video") {
+    return (
+      <span className="relative block">
+        <video
+          aria-label={`${item.name} 썸네일`}
+          className={className}
+          muted
+          playsInline
+          preload="metadata"
+          src={src}
+        />
+        <span className="absolute bottom-1 right-1 flex size-5 items-center justify-center rounded-full bg-black/60 text-white">
+          <PlayIcon className="size-3" />
+        </span>
+      </span>
+    );
+  }
+
+  // 썸네일을 끌면 브라우저가 파일로 취급해, 화면에 놓는 순간 같은 이미지가 또 추가됩니다.
+  return <img alt={`${item.name} 썸네일`} className={className} draggable={false} src={src} />;
 }

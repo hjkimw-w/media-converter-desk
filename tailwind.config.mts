@@ -27,6 +27,7 @@ const config: Config = {
         destructive: {
           DEFAULT: "hsl(var(--destructive))",
           foreground: "hsl(var(--destructive-foreground))",
+          soft: "hsl(var(--error-soft))",
           deep: "hsl(var(--error-deep))",
         },
         muted: {
@@ -41,48 +42,58 @@ const config: Config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
-        // 잉크 계단 — ink(제목) → body(본문) → muted-foreground(캡션) → faint(플레이스홀더)
+        // 글자 계단 — ink(제목) → body(본문) → muted-foreground(보조) → faint(플레이스홀더)
         ink: "hsl(var(--ink))",
         body: "hsl(var(--body))",
         faint: "hsl(var(--faint))",
+        // 의미색은 모두 DEFAULT(아이콘·글자) / soft(옅은 면) / deep(옅은 면 위 글자) 세 벌입니다.
         link: {
           DEFAULT: "hsl(var(--link))",
           deep: "hsl(var(--link-deep))",
           soft: "hsl(var(--link-soft))",
+        },
+        success: {
+          DEFAULT: "hsl(var(--success))",
+          deep: "hsl(var(--success-deep))",
+          soft: "hsl(var(--success-soft))",
         },
         warning: {
           DEFAULT: "hsl(var(--warning))",
           soft: "hsl(var(--warning-soft))",
           deep: "hsl(var(--warning-deep))",
         },
-        // 작은 아이콘·강조 요소 전용 accent. chrome 채우기에는 쓰지 않습니다.
-        "accent-cyan": "hsl(var(--accent-cyan))",
-        "accent-violet": "hsl(var(--accent-violet))",
-        "accent-pink": "hsl(var(--accent-pink))",
       },
       fontFamily: {
-        sans: ["var(--font-geist-sans)", "Arial", "ui-sans-serif", "system-ui", "sans-serif"],
-        mono: ["var(--font-geist-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
-      },
-      fontSize: {
-        // Geist 계층 — 클수록 자간을 조입니다.
-        "display-xl": ["48px", { lineHeight: "48px", letterSpacing: "-2.4px", fontWeight: "600" }],
-        "heading-lg": ["32px", { lineHeight: "40px", letterSpacing: "-1.28px", fontWeight: "600" }],
-        "heading-md": ["20px", { lineHeight: "28px", letterSpacing: "-0.4px", fontWeight: "600" }],
-        "label-sm": ["14px", { lineHeight: "20px", letterSpacing: "-0.28px", fontWeight: "500" }],
+        sans: ["Pretendard Variable", "Pretendard", "system-ui", "sans-serif"],
       },
       borderRadius: {
-        // 6px 사각은 앱·내비 크롬, 12~16px는 콘텐츠 카드, pill은 마케팅 CTA 전용.
-        sm: "0.375rem",
-        md: "0.75rem",
-        lg: "1rem",
-        pill: "100px",
-        "pill-category": "64px",
+        // 안쪽으로 갈수록 작아집니다: 패널 lg → 행·카드 md → 버튼·입력 sm → 작은 조각 xs
+        xs: "0.5rem",
+        sm: "0.75rem",
+        md: "1rem",
+        lg: "1.5rem",
       },
       boxShadow: {
-        // 깊이는 1px hairline이 먼저고, 그림자는 속삭이는 수준까지만.
-        whisper: "0px 1px 1px rgb(0 0 0 / 0.04)",
-        floating: "0px 2px 2px rgb(0 0 0 / 0.04), 0px 8px 16px -4px rgb(0 0 0 / 0.08)",
+        // 화면 위로 떠 있는 것(시트·모달·고정 바)에만 씁니다. 패널은 면 색으로 구분합니다.
+        floating: "0 -2px 24px rgb(0 0 0 / 0.12), 0 12px 40px rgb(0 0 0 / 0.18)",
+      },
+      transitionTimingFunction: {
+        // 이 앱의 대표 곡선. lib/motion.ts의 MOTION_EASING과 같은 값이어야 합니다.
+        soft: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
+      keyframes: {
+        fade: { from: { opacity: "0" } },
+        rise: { from: { opacity: "0", transform: "translateY(12px)" } },
+        sheet: { from: { transform: "translateY(100%)" } },
+        pop: { from: { opacity: "0", transform: "scale(0.6)" }, "60%": { transform: "scale(1.12)" } },
+        shimmer: { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(100%)" } },
+      },
+      animation: {
+        fade: "fade 200ms ease-out",
+        rise: "rise 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+        sheet: "sheet 300ms cubic-bezier(0.22, 1, 0.36, 1)",
+        pop: "pop 300ms cubic-bezier(0.22, 1, 0.36, 1)",
+        shimmer: "shimmer 1.6s ease-in-out infinite",
       },
     },
   },

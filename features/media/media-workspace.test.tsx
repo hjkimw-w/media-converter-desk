@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MediaWorkspace } from "./media-workspace";
 import { useMediaStore } from "@/stores/media-store";
 import type { UploadedMedia } from "@/types/media";
@@ -88,32 +89,30 @@ describe("MediaWorkspace", () => {
     expect(screen.getByTestId("metric-total")).toHaveTextContent("3");
     expect(screen.getByTestId("metric-images")).toHaveTextContent("2");
     expect(screen.getByTestId("metric-videos")).toHaveTextContent("1");
-    expect(screen.getByTestId("metric-selected")).toHaveTextContent("0");
+    expect(screen.getByText("0개 선택")).toBeInTheDocument();
     expect(screen.getByTestId("metric-converted")).toHaveTextContent("1");
     expect(screen.getByTestId("metric-input-total-size")).toHaveTextContent("7.0 KB");
     expect(screen.getByTestId("metric-output-total-size")).toHaveTextContent("512 B");
 
-    fireEvent.click(screen.getByLabelText("Select image-a.png"));
-    expect(screen.getByTestId("metric-selected")).toHaveTextContent("1");
+    fireEvent.click(screen.getByLabelText("image-a.png 선택"));
+    expect(screen.getByText("1개 선택")).toBeInTheDocument();
   });
 
   it("keeps settings in an animated collapsible drawer", () => {
     render(<MediaWorkspace />);
 
     const drawer = screen.getByTestId("settings-drawer");
-    const settingsButton = screen.getByRole("button", { name: "Settings" });
+    const settingsButton = screen.getByRole("button", { name: "변환 설정" });
 
     expect(drawer).toHaveAttribute("data-state", "closed");
     expect(settingsButton).toHaveAttribute("aria-expanded", "false");
-    // 라벨과 채워진 스타일이 있어야 헤더의 배지 사이에서 눈에 들어옵니다.
-    expect(settingsButton).toHaveClass("bg-primary", "text-primary-foreground");
 
     fireEvent.click(settingsButton);
     expect(drawer).toHaveAttribute("data-state", "open");
-    expect(screen.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Output naming")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "변환 설정" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("파일 이름")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "설정 닫기" }));
     expect(drawer).toHaveAttribute("data-state", "closed");
   });
 
@@ -125,13 +124,13 @@ describe("MediaWorkspace", () => {
 
     render(<MediaWorkspace />);
 
-    fireEvent.click(screen.getByLabelText("Select sample.png"));
-    expect(screen.getByRole("button", { name: "다운로드 (0)" })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("sample.png 선택"));
+    expect(screen.getByRole("button", { name: "다운로드" })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole("button", { name: "변환 (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "1개 변환하기" }));
 
     await waitFor(() => expect(processImageInBrowser).toHaveBeenCalledOnce());
-    await waitFor(() => expect(screen.getByRole("button", { name: "다운로드 (1)" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "1개 다운로드" })).toBeEnabled());
   });
 
   it("updates the uploaded item name from the source queue inline editor", () => {
@@ -142,14 +141,14 @@ describe("MediaWorkspace", () => {
 
     render(<MediaWorkspace />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit filename sample.png" }));
-    const input = screen.getByLabelText("Rename sample.png");
+    fireEvent.click(screen.getByRole("button", { name: "sample.png 이름 변경" }));
+    const input = screen.getByLabelText("sample.png 새 이름");
 
     fireEvent.change(input, { target: { value: "renamed-source.png" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(useMediaStore.getState().items[0].name).toBe("renamed-source.png");
-    expect(screen.getByRole("button", { name: "Edit filename renamed-source.png" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "renamed-source.png 이름 변경" })).toBeInTheDocument();
     expect(screen.getAllByText("renamed-source.png").length).toBeGreaterThan(1);
   });
 
@@ -161,13 +160,13 @@ describe("MediaWorkspace", () => {
 
     render(<MediaWorkspace />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit filename sample.png" }));
-    const input = screen.getByLabelText("Rename sample.png");
+    fireEvent.click(screen.getByRole("button", { name: "sample.png 이름 변경" }));
+    const input = screen.getByLabelText("sample.png 새 이름");
 
     fireEvent.change(input, { target: { value: "client-delivery.png" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    fireEvent.click(screen.getByLabelText("Select client-delivery.png"));
-    fireEvent.click(screen.getByRole("button", { name: "다운로드 (1)" }));
+    fireEvent.click(screen.getByLabelText("client-delivery.png 선택"));
+    fireEvent.click(screen.getByRole("button", { name: "1개 다운로드" }));
 
     await waitFor(() => expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), "client-delivery.webp"));
   });
@@ -183,20 +182,20 @@ describe("MediaWorkspace", () => {
 
     render(<MediaWorkspace />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit folder name Trip" }));
-    const input = screen.getByLabelText("Rename folder Trip");
+    fireEvent.click(screen.getByRole("button", { name: "Trip 폴더 이름 변경" }));
+    const input = screen.getByLabelText("Trip 폴더 새 이름");
 
     fireEvent.change(input, { target: { value: "Holiday" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
     const [firstItem, secondItem] = useMediaStore.getState().items;
 
-    expect(screen.getByRole("button", { name: "Edit folder name Holiday" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Holiday 폴더 이름 변경" })).toBeInTheDocument();
     expect(getFileRelativePath(firstItem.file)).toBe("Holiday/a.png");
     expect(getFileRelativePath(secondItem.file)).toBe("Holiday/b.png");
   });
 
-  it("uses folder group deletion and can clear the whole source queue", () => {
+  it("uses folder group deletion and keeps items outside the group", () => {
     useMediaStore.setState({
       items: [
         createItem({ id: "folder-a", name: "a.png", relativePath: "Trip/a.png" }),
@@ -211,16 +210,11 @@ describe("MediaWorkspace", () => {
     expect(screen.queryByRole("button", { name: "Delete selected folder" })).not.toBeInTheDocument();
 
     // 그룹 삭제도 확인 다이얼로그를 거칩니다.
-    fireEvent.click(screen.getByRole("button", { name: "Delete folder Trip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trip 그룹 삭제" }));
     expect(useMediaStore.getState().items).toHaveLength(3);
 
     fireEvent.click(screen.getByRole("button", { name: "그룹 삭제" }));
     expect(useMediaStore.getState().items.map((item) => item.id)).toEqual(["loose"]);
-
-    // 전체 삭제는 확인 다이얼로그를 거칩니다.
-    fireEvent.click(screen.getByRole("button", { name: "Clear all source media" }));
-    fireEvent.click(screen.getByRole("button", { name: "전체 삭제" }));
-    expect(useMediaStore.getState().items).toHaveLength(0);
   });
 
   it("그룹 삭제 확인창에서 취소하면 항목이 남아 있어야 한다", () => {
@@ -234,7 +228,7 @@ describe("MediaWorkspace", () => {
 
     render(<MediaWorkspace />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete folder Trip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trip 그룹 삭제" }));
     expect(screen.getByRole("alertdialog")).toHaveAccessibleName("이 그룹을 삭제할까요?");
 
     fireEvent.click(screen.getByRole("button", { name: "취소" }));
@@ -248,54 +242,65 @@ describe("MediaWorkspace", () => {
 
     render(<MediaWorkspace />);
 
-    fireEvent.change(screen.getByLabelText("Upload image or video files"), {
+    fireEvent.change(screen.getByLabelText("파일 추가"), {
       target: { files: [unsupportedFile] },
     });
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Scroll to unsupported file notes.pdf" })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "notes.pdf 위치로 이동" })).toBeInTheDocument());
 
     const [item] = useMediaStore.getState().items;
 
     expect(item.name).toBe("notes.pdf");
     expect(item.status).toBe("failed");
     expect(item.error?.code).toBe("unsupported_file_type");
-    expect(screen.getByTestId(`media-row-${item.id}`)).toHaveClass("border-destructive");
+    expect(screen.getByTestId(`media-row-${item.id}`)).toHaveTextContent(item.error!.message);
 
-    fireEvent.click(screen.getByRole("button", { name: "Scroll to unsupported file notes.pdf" }));
+    fireEvent.click(screen.getByRole("button", { name: "notes.pdf 위치로 이동" }));
 
     expect(useMediaStore.getState().selectedId).toBe(item.id);
     expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({ block: "center", behavior: "smooth" });
   });
 
-  it("pins the action bar on compact layouts and reserves bottom breathing room", () => {
+  it("모바일에서는 실행 바를 화면 아래에 고정하고 목록은 페이지와 함께 스크롤해야 한다", () => {
+    useMediaStore.setState({ items: [createItem({ id: "sample", name: "sample.png" })], selectedId: "sample" });
     render(<MediaWorkspace />);
 
-    expect(screen.getByTestId("media-main-panel")).toHaveClass("pb-[164px]", "xl:pb-0");
-    expect(screen.getByTestId("download-panel")).toHaveClass(
-      "fixed",
-      "inset-x-3",
-      "bottom-3",
-      "z-40",
-      "xl:static",
-    );
+    expect(screen.getByTestId("download-panel")).toHaveClass("fixed", "bottom-0", "md:static");
+    // 목록 안쪽 스크롤은 두 칸 배치가 되는 태블릿부터만 생긴다.
+    expect(screen.getByTestId("source-queue-card")).toHaveClass("md:min-h-0", "md:flex-1", "md:overflow-hidden");
+    expect(screen.getByTestId("source-queue-card")).not.toHaveClass("overflow-hidden");
   });
 
-  it("keeps the compact source queue at a fixed height with an internal scroll list", () => {
+  it("화살표 키로 파일 목록 너비를 조절하고 저장해야 한다", () => {
+    render(<MediaWorkspace />);
+    const handle = screen.getByRole("separator", { name: "파일 목록 너비 조절" });
+
+    expect(handle).toHaveAttribute("aria-valuenow", "640");
+    fireEvent.keyDown(handle, { key: "ArrowLeft" });
+
+    expect(handle).toHaveAttribute("aria-valuenow", "624");
+    expect(localStorage.getItem("media-convert-left-panel-width")).toBe("624");
+  });
+
+  it("서버가 만든 첫 화면에는 목록 너비를 못 박지 않아, 저장된 너비가 처음부터 보여야 한다", () => {
+    // 못 박으면 첫 화면은 늘 기본 너비로 그려졌다가 저장된 너비로 움직입니다.
+    expect(renderToString(<MediaWorkspace />)).not.toMatch(/--source-panel-width:\s*\d/);
+  });
+
+  it("줄어든 용량은 아직 변환하지 않은 파일을 빼고 계산해야 한다", () => {
     useMediaStore.setState({
-      items: [createItem({ id: "sample", name: "sample.png" })],
-      selectedId: "sample",
+      items: [
+        createItem({ id: "a", name: "a.png", size: 1024, withResult: true }),
+        createItem({ id: "b", name: "b.png", size: 9216 }),
+      ],
+      selectedId: "a",
     });
 
     render(<MediaWorkspace />);
 
-    expect(screen.getByTestId("source-panel")).toHaveClass("xl:h-full", "xl:min-h-0");
-    expect(screen.getByTestId("source-queue-card")).toHaveClass(
-      "h-[min(42svh,360px)]",
-      "shrink-0",
-      "overflow-hidden",
-      "xl:h-auto",
-      "xl:flex-1",
-    );
+    // 1024B → 512B. 전체 원본(10KB)과 비교하면 95%로 부풀려집니다.
+    expect(screen.getByTestId("metric-output-total-size")).toHaveTextContent("50.0% 감소");
+    expect(screen.getByTestId("metric-converted")).toHaveTextContent("1/2");
   });
 
   it("uses the archive filename from settings for multi-result downloads", async () => {
@@ -310,16 +315,91 @@ describe("MediaWorkspace", () => {
 
     render(<MediaWorkspace />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    fireEvent.change(screen.getByLabelText("Archive filename"), {
+    fireEvent.click(screen.getByRole("button", { name: "변환 설정" }));
+    fireEvent.change(screen.getByLabelText("ZIP 파일 이름"), {
       target: { value: "client delivery" },
     });
 
-    fireEvent.click(screen.getByLabelText("Select ready-a.png"));
-    fireEvent.click(screen.getByLabelText("Select ready-b.png"));
-    fireEvent.click(screen.getByRole("button", { name: "다운로드 (2)" }));
+    fireEvent.click(screen.getByLabelText("ready-a.png 선택"));
+    fireEvent.click(screen.getByLabelText("ready-b.png 선택"));
+    fireEvent.click(screen.getByRole("button", { name: "2개 다운로드" }));
 
     await waitFor(() => expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), "client delivery.zip"));
+  });
+});
+
+describe("MediaWorkspace - 파일 추가", () => {
+  const upload = (...names: string[]) =>
+    fireEvent.change(screen.getByLabelText("파일 추가"), {
+      target: { files: names.map((name) => new File(["x"], name, { type: "image/png" })) },
+    });
+  /** jsdom은 이미지를 읽지 않으므로 끝나는 때와 결과를 직접 정합니다. */
+  const stubImageLoading = (event: "onload" | "onerror") =>
+    vi.stubGlobal(
+      "Image",
+      class {
+        naturalWidth = 640;
+        naturalHeight = 480;
+        onload?: () => void;
+        onerror?: () => void;
+
+        set src(_value: string) {
+          queueMicrotask(() => this[event]?.());
+        }
+      },
+    );
+
+  beforeEach(() => {
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn((file: File) => `blob:${file.name}`) });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    useMediaStore.setState({ items: [], selectedId: undefined });
+    vi.mocked(processImageInBrowser).mockClear();
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("파일 정보를 다 읽기 전에도 고른 파일이 한 번에 모두 나타나야 한다", () => {
+    render(<MediaWorkspace />);
+
+    upload("a.png", "b.png", "c.png");
+
+    expect(screen.getByTestId("metric-total")).toHaveTextContent("3");
+    expect(screen.getAllByRole("checkbox", { name: /\.png 선택$/ })).toHaveLength(3);
+  });
+
+  it("먼저 나타난 파일의 크기 정보가 뒤이어 모두 채워져야 한다", async () => {
+    stubImageLoading("onload");
+    render(<MediaWorkspace />);
+
+    upload("a.png", "b.png");
+
+    await waitFor(() =>
+      expect(useMediaStore.getState().items.map((item) => item.metadata?.width)).toEqual([640, 640]),
+    );
+  });
+
+  it("읽을 수 없는 파일은 실패로 표시하고 다음 파일을 이어서 읽어야 한다", async () => {
+    stubImageLoading("onerror");
+    render(<MediaWorkspace />);
+
+    upload("a.png", "b.png");
+
+    await waitFor(() =>
+      expect(useMediaStore.getState().items.map((item) => item.error?.code)).toEqual(["metadata_failed", "metadata_failed"]),
+    );
+  });
+
+  it("파일 정보를 읽기 전에 변환을 눌러도 정보를 읽어 변환해야 한다", async () => {
+    render(<MediaWorkspace />);
+    upload("a.png");
+    stubImageLoading("onload");
+
+    fireEvent.click(screen.getByRole("button", { name: "전체 선택" }));
+    fireEvent.click(screen.getByRole("button", { name: "1개 변환하기" }));
+
+    await waitFor(() => expect(useMediaStore.getState().items[0].status).toBe("completed"));
+    expect(vi.mocked(processImageInBrowser).mock.calls[0][2]).toMatchObject({ width: 640, height: 480 });
+    expect(useMediaStore.getState().items[0].metadata).toMatchObject({ width: 640, height: 480 });
   });
 });
 
@@ -422,63 +502,72 @@ describe("MediaWorkspace - 미지원 파일 집계", () => {
 
     render(<MediaWorkspace />);
 
-    expect(screen.getByText("Images").closest("div")).toHaveTextContent("1");
-    expect(screen.getByText("Total").closest("div")).toHaveTextContent("2");
+    expect(screen.getByTestId("metric-images")).toHaveTextContent("1");
+    expect(screen.getByTestId("metric-total")).toHaveTextContent("2");
   });
 });
 
-describe("MediaWorkspace - 전체 삭제 확인", () => {
-  function seedItem() {
+describe("MediaWorkspace - 선택 삭제", () => {
+  beforeEach(() => {
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
     useMediaStore.setState({
-      items: [
-        {
-          id: "a",
-          file: new File(["x"], "photo.png", { type: "image/png" }),
-          type: "image",
-          name: "photo.png",
-          size: 10,
-          mimeType: "image/png",
-          objectUrl: "blob:a",
-          metadata: { width: 10, height: 10, format: "PNG" },
-          status: "idle",
-          progress: 0,
-          warnings: [],
-        },
-      ] as UploadedMedia[],
+      items: ["a", "b", "c"].map((id) => createItem({ id, name: `${id}.png` })),
       selectedId: "a",
     });
+  });
+
+  function requestRemoval(...names: string[]) {
+    names.forEach((name) => fireEvent.click(screen.getByRole("checkbox", { name: `${name} 선택` })));
+    fireEvent.click(screen.getByRole("button", { name: "선택 삭제" }));
   }
 
-  it("전체 삭제를 누르면 바로 지우지 않고 확인을 물어야 한다", () => {
-    seedItem();
+  it("확인하면 체크된 항목만 삭제해야 한다", () => {
     render(<MediaWorkspace />);
+    requestRemoval("a.png", "c.png");
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear all source media" }));
+    expect(useMediaStore.getState().items).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "2개 삭제" }));
 
-    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
-    expect(useMediaStore.getState().items).toHaveLength(1);
-  });
-
-  it("확인을 누르면 큐를 비워야 한다", () => {
-    seedItem();
-    render(<MediaWorkspace />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Clear all source media" }));
-    fireEvent.click(screen.getByRole("button", { name: "전체 삭제" }));
-
-    expect(useMediaStore.getState().items).toHaveLength(0);
+    expect(useMediaStore.getState().items.map((item) => item.id)).toEqual(["b"]);
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "선택 삭제" })).toBeDisabled();
   });
 
-  it("취소하면 큐를 유지해야 한다", () => {
-    seedItem();
+  it("취소하면 항목과 체크 상태를 유지해야 한다", () => {
     render(<MediaWorkspace />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Clear all source media" }));
+    requestRemoval("a.png");
     fireEvent.click(screen.getByRole("button", { name: "취소" }));
 
-    expect(useMediaStore.getState().items).toHaveLength(1);
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(useMediaStore.getState().items).toHaveLength(3);
+    expect(screen.getByRole("checkbox", { name: "a.png 선택" })).toBeChecked();
+  });
+
+  it("전체 선택 후 선택 삭제하면 큐를 비워야 한다", () => {
+    render(<MediaWorkspace />);
+    fireEvent.click(screen.getByRole("button", { name: "전체 선택" }));
+    requestRemoval();
+    fireEvent.click(screen.getByRole("button", { name: "3개 삭제" }));
+
+    expect(useMediaStore.getState().items).toHaveLength(0);
+  });
+
+  it("툴바에 전체 삭제가 없어야 한다", () => {
+    render(<MediaWorkspace />);
+
+    expect(screen.queryByText("전체 삭제")).not.toBeInTheDocument();
+  });
+
+  it("미지원 파일을 삭제하면 업로드 오류 안내도 사라져야 한다", async () => {
+    render(<MediaWorkspace />);
+    fireEvent.change(screen.getByLabelText("파일 추가"), {
+      target: { files: [new File(["x"], "notes.pdf", { type: "application/pdf" })] },
+    });
+    await screen.findByRole("button", { name: "notes.pdf 위치로 이동" });
+
+    requestRemoval("notes.pdf");
+    fireEvent.click(screen.getByRole("button", { name: "1개 삭제" }));
+
+    expect(screen.queryByRole("button", { name: "notes.pdf 위치로 이동" })).not.toBeInTheDocument();
   });
 });
 
@@ -516,5 +605,83 @@ describe("MediaWorkspace - 최초 접속 안내", () => {
     fireEvent.click(screen.getAllByLabelText("사용법 보기")[0]);
 
     expect(screen.getByTestId("onboarding-guide")).toBeInTheDocument();
+  });
+});
+
+describe("MediaWorkspace - 모바일 미리보기", () => {
+  function mockViewport(isMobile: boolean) {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: isMobile && query.includes("max-width: 767px"),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+  }
+
+  beforeEach(() => {
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    document.cookie = buildOnboardingCookie();
+    useMediaStore.setState({
+      items: ["a", "b"].map((id) => createItem({ id, name: `${id}.png` })),
+      selectedId: "b",
+    });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("파일을 누르면 미리보기 시트가 열리고 닫으면 누른 곳으로 돌아가야 한다", () => {
+    mockViewport(true);
+    render(<MediaWorkspace />);
+    expect(screen.queryByRole("dialog", { name: "미리보기" })).not.toBeInTheDocument();
+
+    const openButton = screen.getByRole("button", { name: "a.png 미리보기" });
+    openButton.focus();
+    fireEvent.click(openButton);
+
+    expect(screen.getByRole("dialog", { name: "미리보기" })).toHaveTextContent("a.png");
+    expect(screen.getByRole("button", { name: "미리보기 닫기" })).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog", { name: "미리보기" })).not.toBeInTheDocument();
+    expect(openButton).toHaveFocus();
+  });
+
+  it("하단에 선택한 파일의 정보를 보여주고 누르면 미리보기를 열어야 한다", () => {
+    mockViewport(true);
+    render(<MediaWorkspace />);
+    const quickPreview = within(screen.getByTestId("download-panel")).getByRole("button", { name: /미리보기 열기/ });
+
+    expect(quickPreview).toHaveTextContent("b.png");
+
+    fireEvent.click(quickPreview);
+
+    expect(screen.getByRole("dialog", { name: "미리보기" })).toHaveTextContent("b.png");
+  });
+
+  it("넓은 화면에는 미리보기가 이미 있으므로 하단 정보를 두지 않아야 한다", () => {
+    mockViewport(false);
+    render(<MediaWorkspace />);
+
+    expect(screen.queryByRole("button", { name: /미리보기 열기/ })).not.toBeInTheDocument();
+  });
+
+  it("설정을 바꾸면 미리보기 옆의 요약도 바뀌어야 한다", () => {
+    mockViewport(false);
+    render(<MediaWorkspace />);
+    expect(screen.getByTestId("settings-summary")).toHaveTextContent("WEBP");
+
+    fireEvent.change(screen.getByLabelText("이미지 형식"), { target: { value: "png" } });
+
+    expect(screen.getByTestId("settings-summary")).toHaveTextContent("PNG");
+    expect(screen.getByTestId("settings-summary")).toHaveTextContent("무손실");
+  });
+
+  it("태블릿과 데스크톱에서는 시트 없이 옆 칸에서 바로 보여야 한다", () => {
+    mockViewport(false);
+    render(<MediaWorkspace />);
+    fireEvent.click(screen.getByRole("button", { name: "a.png 미리보기" }));
+
+    expect(useMediaStore.getState().selectedId).toBe("a");
+    expect(screen.queryByRole("dialog", { name: "미리보기" })).not.toBeInTheDocument();
   });
 });
