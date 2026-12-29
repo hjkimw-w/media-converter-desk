@@ -11,6 +11,7 @@ import {
   DownloadIcon,
   ErrorCircleIcon,
   FitScreenIcon,
+  GearIcon,
   ImageIcon,
   MinusIcon,
   PlusIcon,
@@ -219,11 +220,23 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
                 {item.type === "image" ? "이미지" : "영상"}
               </span>
               <span>{formatBytes(item.size)}</span>
-              {item.result ? (
-                <Badge variant="success">{formatPercentChange(item.size, item.result.size)}</Badge>
-              ) : null}
             </div>
           </div>
+          {/* 폭이 변하는 이름 칸 옆이라, 변환이 끝나 버튼이 나타나도 설정과 확대 조절은 움직이지 않습니다. */}
+          {item.result && onDownload ? (
+            <Button
+              aria-label="결과 다운로드"
+              className="px-2 max-md:-mt-2 md:self-center"
+              size="sm"
+              title="결과 다운로드"
+              variant="soft"
+              onClick={() => onDownload(item.id)}
+            >
+              <DownloadIcon />
+              {/* 모두 한 줄에 놓이지만 여유가 없는 폭에서는 아이콘만 남겨 파일 이름이 보일 자리를 지킵니다. */}
+              <span className="md:@min-[680px]:@max-[812px]:hidden">다운로드</span>
+            </Button>
+          ) : null}
           {action}
         </div>
         <div className="contents gap-2 @min-[460px]:flex @min-[460px]:w-full md:@min-[680px]:w-auto md:@min-[680px]:[&>*]:flex-none">
@@ -252,24 +265,7 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
             <PreviewPane testId="original" title="원본">
               <MediaPreview item={item} src={item.objectUrl} zoom={zoom} onFrameRef={setOriginalFrame} onPanChange={syncPreviewPan} />
             </PreviewPane>
-            <PreviewPane
-              action={
-                item.result && onDownload ? (
-                  <Button
-                    aria-label="결과 다운로드"
-                    className="relative h-7 animate-fade rounded-xs px-2 text-link before:absolute before:-inset-2 before:content-[''] hover:bg-link-soft hover:text-link-deep xl:h-7"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => onDownload(item.id)}
-                  >
-                    <DownloadIcon />
-                    다운로드
-                  </Button>
-                ) : null
-              }
-              testId="result"
-              title="결과"
-            >
+            <PreviewPane testId="result" title="결과">
               {item.result ? (
                 <MediaPreview
                   item={item}
@@ -303,7 +299,18 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
             </PreviewPane>
           </div>
           <ConversionWarnings warnings={item.result?.warnings} />
-          <MetadataTable after={metadata.after} before={metadata.before} hasResult={Boolean(item.result)} />
+          <MetadataTable
+            after={metadata.after}
+            before={metadata.before}
+            hasResult={Boolean(item.result)}
+            sizeChange={
+              item.result ? (
+                <Badge className="-my-0.5" variant={item.result.size > item.size ? "warning" : "success"}>
+                  {formatPercentChange(item.size, item.result.size)}
+                </Badge>
+              ) : null
+            }
+          />
         </div>
       </div>
     </section>
@@ -374,20 +381,19 @@ function ConversionWarnings({ warnings = [] }: { warnings?: MediaWarning[] }) {
 /** 지금 변환 설정을 확대 조절 옆에 짧게 보여줍니다. 전체 항목은 변환 설정 창에 있습니다. */
 function SettingsSummaryList({ settings }: { settings: SettingsSummary }) {
   return (
-    <dl
-      aria-label="변환 설정"
-      className="flex h-11 flex-[1_0_160px] items-center justify-around gap-4 whitespace-nowrap rounded-sm bg-secondary px-4 text-sm xl:h-9"
-      data-testid="settings-summary"
-    >
-      <div className="flex items-center gap-1.5">
-        <dt className="text-muted-foreground">형식</dt>
-        <dd className="font-bold text-ink">{settings.format}</dd>
-      </div>
-      <div className="flex items-center gap-1.5">
-        <dt className="text-muted-foreground">품질</dt>
-        <dd className="font-bold text-ink">{settings.quality}</dd>
-      </div>
-    </dl>
+    <div className="flex h-11 flex-[1_0_160px] items-center gap-2 whitespace-nowrap rounded-sm bg-secondary/60 px-3 text-sm xl:h-9">
+      <GearIcon className="size-4 shrink-0 text-muted-foreground" />
+      <dl aria-label="변환 설정" className="flex flex-1 items-center justify-around gap-3" data-testid="settings-summary">
+        <div className="flex items-center gap-1.5">
+          <dt className="text-muted-foreground">형식</dt>
+          <dd className="font-bold text-ink">{settings.format}</dd>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <dt className="text-muted-foreground">품질</dt>
+          <dd className="font-bold text-ink">{settings.quality}</dd>
+        </div>
+      </dl>
+    </div>
   );
 }
 
@@ -509,22 +515,15 @@ const ZOOM_BUTTON_CLASS = "min-w-0 shrink hover:bg-border xl:size-9";
 function PreviewPane({
   title,
   testId,
-  action,
   children,
 }: {
   title: string;
   testId: string;
-  /** 제목 오른쪽 버튼. */
-  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <div data-testid={`preview-pane-${testId}`} className="flex min-h-0 min-w-0 flex-col gap-2">
-      {/* 높이를 고정해, 버튼이 나타나도 이미지가 밀리지 않고 원본과 결과가 같은 크기로 남습니다. */}
-      <div className="flex h-5 shrink-0 items-center justify-between">
-        <h3 className="text-sm font-semibold leading-5 text-body">{title}</h3>
-        {action}
-      </div>
+      <h3 className="shrink-0 text-sm font-semibold leading-5 text-body">{title}</h3>
       {children}
     </div>
   );
@@ -655,10 +654,13 @@ function MetadataTable({
   before,
   after,
   hasResult,
+  sizeChange,
 }: {
   before: PreviewMetadataRow[];
   after: PreviewMetadataRow[];
   hasResult: boolean;
+  /** 결과 용량 옆에 붙이는 증감 라벨. */
+  sizeChange: React.ReactNode;
 }) {
   return (
     <table aria-label="원본과 결과 파일 정보" className="w-full shrink-0 table-fixed text-left text-sm leading-5">
@@ -686,7 +688,15 @@ function MetadataTable({
             <td
               className={`break-words py-(--row-gap) [word-break:break-word] ${hasResult ? "font-semibold text-ink" : "text-muted-foreground"}`}
             >
-              {after[index]?.value ?? "-"}
+              {row.label === "용량" ? (
+                // 좁으면 라벨이 아래 줄로 내려갑니다. 그 자리를 미리 비워 두어 변환이 끝나도 이미지 높이가 그대로이게 합니다.
+                <span className="flex flex-wrap content-start items-center gap-x-2 gap-y-1 @max-[560px]:min-h-11">
+                  {after[index]?.value ?? "-"}
+                  {sizeChange}
+                </span>
+              ) : (
+                (after[index]?.value ?? "-")
+              )}
             </td>
           </tr>
         ))}

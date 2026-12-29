@@ -227,6 +227,18 @@ export const SettingsIcon: IconComponent = (props) => (
   </Icon>
 );
 
+/** 지금 적용된 설정값의 표시. 설정을 여는 버튼은 슬라이더(SettingsIcon)입니다. */
+export const GearIcon: IconComponent = (props) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="3" {...TINT} />
+    <circle cx="12" cy="12" r="5" strokeWidth="4" />
+    <path
+      d="M12 5.5V4.2m0 15.6v-1.3M5.5 12H4.2m15.6 0h-1.3M7.4 7.4l-.9-.9m11 11-.9-.9m0-9.2.9-.9m-11 11 .9-.9"
+      strokeWidth="3.4"
+    />
+  </Icon>
+);
+
 export const SunIcon: IconComponent = (props) => (
   <Icon {...props}>
     <circle cx="12" cy="12" r="4.6" {...SOLID} />

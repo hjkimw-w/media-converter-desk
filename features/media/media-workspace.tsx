@@ -666,7 +666,7 @@ export function MediaWorkspace() {
             action={
               <Button
                 aria-label="미리보기 닫기"
-                className="-mr-2 -mt-2 md:hidden"
+                className="-mt-2 md:hidden"
                 size="icon"
                 variant="ghost"
                 onClick={() => setPreviewOpen(false)}

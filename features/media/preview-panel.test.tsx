@@ -329,6 +329,17 @@ describe("PreviewPanel", () => {
     expect([result.scrollLeft, result.scrollTop]).toEqual([120, 40]);
   });
 
+  it("변환이 끝나면 결과 용량 옆에 얼마나 줄었는지 보여야 한다", () => {
+    const item = createConvertedImage();
+    const { rerender } = render(<PreviewPanel item={{ ...item, result: undefined }} />);
+    const getSizeRow = () => screen.getByRole("row", { name: /^용량/ });
+
+    expect(getSizeRow()).not.toHaveTextContent(/감소|증가/);
+
+    rerender(<PreviewPanel item={item} />);
+    expect(within(getSizeRow()).getByText("75.0% 감소")).toBeInTheDocument();
+  });
+
   it("파일이 없으면 무엇을 해야 하는지 안내해야 한다", () => {
     render(<PreviewPanel />);
 
