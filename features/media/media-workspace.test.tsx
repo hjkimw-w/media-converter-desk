@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MediaWorkspace } from "./media-workspace";
 import { useMediaStore } from "@/stores/media-store";
@@ -274,11 +275,32 @@ describe("MediaWorkspace", () => {
     render(<MediaWorkspace />);
     const handle = screen.getByRole("separator", { name: "파일 목록 너비 조절" });
 
-    expect(handle).toHaveAttribute("aria-valuenow", "520");
+    expect(handle).toHaveAttribute("aria-valuenow", "640");
     fireEvent.keyDown(handle, { key: "ArrowLeft" });
 
-    expect(handle).toHaveAttribute("aria-valuenow", "504");
-    expect(localStorage.getItem("media-convert-left-panel-width")).toBe("504");
+    expect(handle).toHaveAttribute("aria-valuenow", "624");
+    expect(localStorage.getItem("media-convert-left-panel-width")).toBe("624");
+  });
+
+  it("서버가 만든 첫 화면에는 목록 너비를 못 박지 않아, 저장된 너비가 처음부터 보여야 한다", () => {
+    // 못 박으면 첫 화면은 늘 기본 너비로 그려졌다가 저장된 너비로 움직입니다.
+    expect(renderToString(<MediaWorkspace />)).not.toMatch(/--source-panel-width:\s*\d/);
+  });
+
+  it("줄어든 용량은 아직 변환하지 않은 파일을 빼고 계산해야 한다", () => {
+    useMediaStore.setState({
+      items: [
+        createItem({ id: "a", name: "a.png", size: 1024, withResult: true }),
+        createItem({ id: "b", name: "b.png", size: 9216 }),
+      ],
+      selectedId: "a",
+    });
+
+    render(<MediaWorkspace />);
+
+    // 1024B → 512B. 전체 원본(10KB)과 비교하면 95%로 부풀려집니다.
+    expect(screen.getByTestId("metric-output-total-size")).toHaveTextContent("50.0% 감소");
+    expect(screen.getByTestId("metric-converted")).toHaveTextContent("1/2");
   });
 
   it("uses the archive filename from settings for multi-result downloads", async () => {
@@ -303,6 +325,81 @@ describe("MediaWorkspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "2개 다운로드" }));
 
     await waitFor(() => expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), "client delivery.zip"));
+  });
+});
+
+describe("MediaWorkspace - 파일 추가", () => {
+  const upload = (...names: string[]) =>
+    fireEvent.change(screen.getByLabelText("파일 추가"), {
+      target: { files: names.map((name) => new File(["x"], name, { type: "image/png" })) },
+    });
+  /** jsdom은 이미지를 읽지 않으므로 끝나는 때와 결과를 직접 정합니다. */
+  const stubImageLoading = (event: "onload" | "onerror") =>
+    vi.stubGlobal(
+      "Image",
+      class {
+        naturalWidth = 640;
+        naturalHeight = 480;
+        onload?: () => void;
+        onerror?: () => void;
+
+        set src(_value: string) {
+          queueMicrotask(() => this[event]?.());
+        }
+      },
+    );
+
+  beforeEach(() => {
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn((file: File) => `blob:${file.name}`) });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    useMediaStore.setState({ items: [], selectedId: undefined });
+    vi.mocked(processImageInBrowser).mockClear();
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("파일 정보를 다 읽기 전에도 고른 파일이 한 번에 모두 나타나야 한다", () => {
+    render(<MediaWorkspace />);
+
+    upload("a.png", "b.png", "c.png");
+
+    expect(screen.getByTestId("metric-total")).toHaveTextContent("3");
+    expect(screen.getAllByRole("checkbox", { name: /\.png 선택$/ })).toHaveLength(3);
+  });
+
+  it("먼저 나타난 파일의 크기 정보가 뒤이어 모두 채워져야 한다", async () => {
+    stubImageLoading("onload");
+    render(<MediaWorkspace />);
+
+    upload("a.png", "b.png");
+
+    await waitFor(() =>
+      expect(useMediaStore.getState().items.map((item) => item.metadata?.width)).toEqual([640, 640]),
+    );
+  });
+
+  it("읽을 수 없는 파일은 실패로 표시하고 다음 파일을 이어서 읽어야 한다", async () => {
+    stubImageLoading("onerror");
+    render(<MediaWorkspace />);
+
+    upload("a.png", "b.png");
+
+    await waitFor(() =>
+      expect(useMediaStore.getState().items.map((item) => item.error?.code)).toEqual(["metadata_failed", "metadata_failed"]),
+    );
+  });
+
+  it("파일 정보를 읽기 전에 변환을 눌러도 정보를 읽어 변환해야 한다", async () => {
+    render(<MediaWorkspace />);
+    upload("a.png");
+    stubImageLoading("onload");
+
+    fireEvent.click(screen.getByRole("button", { name: "전체 선택" }));
+    fireEvent.click(screen.getByRole("button", { name: "1개 변환하기" }));
+
+    await waitFor(() => expect(useMediaStore.getState().items[0].status).toBe("completed"));
+    expect(vi.mocked(processImageInBrowser).mock.calls[0][2]).toMatchObject({ width: 640, height: 480 });
+    expect(useMediaStore.getState().items[0].metadata).toMatchObject({ width: 640, height: 480 });
   });
 });
 
@@ -547,6 +644,36 @@ describe("MediaWorkspace - 모바일 미리보기", () => {
 
     expect(screen.queryByRole("dialog", { name: "미리보기" })).not.toBeInTheDocument();
     expect(openButton).toHaveFocus();
+  });
+
+  it("하단에 선택한 파일의 정보를 보여주고 누르면 미리보기를 열어야 한다", () => {
+    mockViewport(true);
+    render(<MediaWorkspace />);
+    const quickPreview = within(screen.getByTestId("download-panel")).getByRole("button", { name: /미리보기 열기/ });
+
+    expect(quickPreview).toHaveTextContent("b.png");
+
+    fireEvent.click(quickPreview);
+
+    expect(screen.getByRole("dialog", { name: "미리보기" })).toHaveTextContent("b.png");
+  });
+
+  it("넓은 화면에는 미리보기가 이미 있으므로 하단 정보를 두지 않아야 한다", () => {
+    mockViewport(false);
+    render(<MediaWorkspace />);
+
+    expect(screen.queryByRole("button", { name: /미리보기 열기/ })).not.toBeInTheDocument();
+  });
+
+  it("설정을 바꾸면 미리보기 옆의 요약도 바뀌어야 한다", () => {
+    mockViewport(false);
+    render(<MediaWorkspace />);
+    expect(screen.getByTestId("settings-summary")).toHaveTextContent("WEBP");
+
+    fireEvent.change(screen.getByLabelText("이미지 형식"), { target: { value: "png" } });
+
+    expect(screen.getByTestId("settings-summary")).toHaveTextContent("PNG");
+    expect(screen.getByTestId("settings-summary")).toHaveTextContent("무손실");
   });
 
   it("태블릿과 데스크톱에서는 시트 없이 옆 칸에서 바로 보여야 한다", () => {

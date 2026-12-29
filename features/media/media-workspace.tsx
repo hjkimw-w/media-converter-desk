@@ -13,8 +13,10 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { SlotNumber } from "@/components/ui/slot-number";
 import { BrandMark } from "@/components/ui/graphics";
 import { CloseIcon, ErrorCircleIcon, HelpIcon, ImageIcon, SettingsIcon, VideoIcon } from "@/components/ui/icons";
 import { PROJECT_NAME } from "@/constants/project";
@@ -24,20 +26,22 @@ import { ArchiveNamingPanel } from "@/features/media/archive-naming-panel";
 import { BatchFileList } from "@/features/media/batch-file-list";
 import { OutputNamingPanel } from "@/features/media/output-naming-panel";
 import { PreviewPanel } from "@/features/media/preview-panel";
+import { QuickPreview } from "@/features/media/quick-preview";
 import { OnboardingGuide } from "@/features/onboarding/onboarding-guide";
 import { ThemeToggle } from "@/features/theme/theme-toggle";
 import { FileUploader } from "@/features/upload/file-uploader";
 import { VideoSettingsPanel } from "@/features/video/video-settings-panel";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useModal } from "@/hooks/use-modal";
+import { useSavedSession } from "@/hooks/use-saved-session";
 import { processVideoInBrowser } from "@/lib/ffmpeg/client";
 import { processImageInBrowser } from "@/lib/image/process-image";
 import { createUniqueArchivePath, getArchiveFilename, getZipOutputPath } from "@/lib/media/archive";
 import { getDownloadDeliveryMode } from "@/lib/media/download-selection";
 import { createOutputFilename } from "@/lib/media/filenames";
 import { getMediaFolderKey, getMediaFolderLabel } from "@/lib/media/folders";
-import { formatBytes } from "@/lib/media/format";
-import { extractImageMetadata, extractVideoMetadata } from "@/lib/media/metadata";
+import { formatBytes, formatPercentChange } from "@/lib/media/format";
+import { extractMediaMetadata } from "@/lib/media/metadata";
 import {
   DEFAULT_LEFT_PANEL_WIDTH,
   MAX_LEFT_PANEL_WIDTH,
@@ -48,6 +52,7 @@ import {
   writeStoredInspectorOpen,
   writeStoredLeftPanelWidth,
 } from "@/lib/media/panel-layout";
+import { getImageSettingsSummary, getVideoSettingsSummary } from "@/lib/media/settings-summary";
 import { isOnboardingDismissed } from "@/lib/onboarding";
 import { getBrowserVideoDecision } from "@/lib/video/capability";
 import { validateMediaFile } from "@/lib/validation/media-validation";
@@ -77,13 +82,14 @@ type UploadErrorItem = {
 export function MediaWorkspace() {
   const [uploadErrors, setUploadErrors] = useState<UploadErrorItem[]>([]);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(() => new Set());
-  const [leftPanelWidth, setLeftPanelWidth] = useState(DEFAULT_LEFT_PANEL_WIDTH);
+  const [leftPanelWidth, setLeftPanelWidth] = useState<number>();
   const [isInspectorOpen, setInspectorOpen] = useState(false);
   const [isRemoveCheckedConfirmOpen, setRemoveCheckedConfirmOpen] = useState(false);
   const [folderKeyPendingRemoval, setFolderKeyPendingRemoval] = useState<string>();
   const [isGuideOpen, setGuideOpen] = useState(false);
   const [isPreviewOpen, setPreviewOpen] = useState(false);
   const isMobile = useMediaQuery(MOBILE_QUERY);
+  const unsavedCount = useSavedSession();
   const layoutRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLElement>(null);
   const items = useMediaStore((state) => state.items);
@@ -92,8 +98,7 @@ export function MediaWorkspace() {
   const videoOptions = useMediaStore((state) => state.videoOptions);
   const filenameTemplate = useMediaStore((state) => state.filenameTemplate);
   const archiveName = useMediaStore((state) => state.archiveName);
-  const addItem = useMediaStore((state) => state.addItem);
-  const clearItems = useMediaStore((state) => state.clearItems);
+  const addItems = useMediaStore((state) => state.addItems);
   const removeItem = useMediaStore((state) => state.removeItem);
   const updateItemName = useMediaStore((state) => state.updateItemName);
   const renameFolderGroup = useMediaStore((state) => state.renameFolderGroup);
@@ -104,6 +109,7 @@ export function MediaWorkspace() {
   const updateProgress = useMediaStore((state) => state.updateProgress);
   const setResult = useMediaStore((state) => state.setResult);
   const setError = useMediaStore((state) => state.setError);
+  const setMetadata = useMediaStore((state) => state.setMetadata);
   const updateImageOptions = useMediaStore((state) => state.updateImageOptions);
   const updateVideoOptions = useMediaStore((state) => state.updateVideoOptions);
   const updateFilenameTemplate = useMediaStore((state) => state.updateFilenameTemplate);
@@ -120,7 +126,9 @@ export function MediaWorkspace() {
   const convertibleItems = items.filter((item) => !isUnsupportedMediaItem(item));
   const imageCount = convertibleItems.filter((item) => item.type === "image").length;
   const videoCount = convertibleItems.filter((item) => item.type === "video").length;
-  const convertedCount = items.filter((item) => item.result).length;
+  const convertedItems = items.filter((item) => item.result);
+  const convertedCount = convertedItems.length;
+  const convertedInputSize = convertedItems.reduce((total, item) => total + item.size, 0);
   const totalInputSize = items.reduce((total, item) => total + item.size, 0);
   const totalOutputSize = items.reduce((total, item) => total + (item.result?.size ?? 0), 0);
   const selectedSize = checkedItems.reduce((total, item) => total + item.size, 0);
@@ -136,11 +144,12 @@ export function MediaWorkspace() {
     selectedItem?.type === "image" ? imageOptions.outputFormat : selectedItem?.type === "video" ? videoOptions.outputFormat : undefined;
   const hasItems = items.length > 0;
   const isPreviewSheetOpen = isMobile && isPreviewOpen;
-  const workspaceStyle = { "--source-panel-width": `${leftPanelWidth}px` } as CSSProperties;
+  const currentPanelWidth = leftPanelWidth ?? DEFAULT_LEFT_PANEL_WIDTH;
+  // 저장값을 읽기 전에는 비워 두어, 첫 페인트 전에 <html>에 적용한 너비가 그대로 보이게 합니다.
+  const workspaceStyle =
+    leftPanelWidth === undefined ? undefined : ({ "--source-panel-width": `${leftPanelWidth}px` } as CSSProperties);
 
   useModal({ isOpen: isPreviewSheetOpen, containerRef: previewRef, onClose: () => setPreviewOpen(false) });
-
-  useEffect(() => () => clearItems(), [clearItems]);
 
   // 화면을 넓혔다가 다시 좁혔을 때 시트가 저절로 열려 있지 않게 합니다.
   useEffect(() => {
@@ -175,77 +184,41 @@ export function MediaWorkspace() {
   }, [items]);
 
   const handleFilesSelected = useCallback(
-    async (files: File[]) => {
-      const errors: UploadErrorItem[] = [];
+    (files: File[]) => {
+      const addedItems = files.map(toUploadedMedia);
 
-      for (const file of files) {
-        const id = createMediaId();
-        const validation = validateMediaFile(file);
-
-        if (!validation.ok) {
-          errors.push({ id, fileName: file.name, error: validation.error });
-          addItem({
-            id,
-            file,
-            type: getFallbackMediaType(file),
-            name: file.name,
-            size: file.size,
-            mimeType: file.type || "unknown",
-            objectUrl: "",
-            status: "failed",
-            progress: 0,
-            warnings: [],
-            error: validation.error,
-          });
-          continue;
-        }
-
-        const objectUrl = URL.createObjectURL(file);
-
-        try {
-          const metadata =
-            validation.mediaType === "image"
-              ? await extractImageMetadata(file, objectUrl)
-              : await extractVideoMetadata(file, objectUrl);
-
-          addItem({
-            id,
-            file,
-            type: validation.mediaType,
-            name: file.name,
-            size: file.size,
-            mimeType: file.type,
-            objectUrl,
-            metadata,
-            status: "idle",
-            progress: 0,
-            warnings: validation.warnings,
-          });
-        } catch (error) {
-          addItem({
-            id,
-            file,
-            type: validation.mediaType,
-            name: file.name,
-            size: file.size,
-            mimeType: file.type,
-            objectUrl,
-            status: "failed",
-            progress: 0,
-            warnings: validation.warnings,
-            error: {
-              code: "metadata_failed",
-              message: "파일 메타데이터를 읽지 못했습니다.",
-              detail: error instanceof Error ? error.message : undefined,
-            },
-          });
-        }
-      }
-
-      setUploadErrors(errors);
+      setUploadErrors(addedItems.flatMap(({ error, id, name }) => (error ? [{ id, fileName: name, error }] : [])));
+      addItems(addedItems);
     },
-    [addItem],
+    [addItems],
   );
+
+  const readMetadata = useCallback(
+    async (item: UploadedMedia) => {
+      const metadata = await extractMediaMetadata(item);
+
+      setMetadata(item.id, metadata);
+      return metadata;
+    },
+    [setMetadata],
+  );
+
+  // 정보를 읽는 동안 목록이 밀리지 않도록 파일부터 모두 보여주고, 정보는 여기서 하나씩 이어 읽습니다.
+  const unreadItem = items.find((item) => item.status === "idle" && !item.metadata);
+
+  useEffect(() => {
+    if (!unreadItem) {
+      return;
+    }
+
+    readMetadata(unreadItem).catch((error: unknown) =>
+      setError(unreadItem.id, {
+        code: "metadata_failed",
+        message: "파일 메타데이터를 읽지 못했습니다.",
+        detail: error instanceof Error ? error.message : undefined,
+      }),
+    );
+  }, [readMetadata, setError, unreadItem]);
 
   const openPreview = useCallback(
     (id: string) => {
@@ -267,15 +240,12 @@ export function MediaWorkspace() {
     async (item: UploadedMedia, outputIndex?: number): Promise<ProcessResult | undefined> => {
       updateStatus(item.id, "pending", 2);
       try {
+        // 추가하자마자 변환을 누르면 아직 정보를 읽기 전일 수 있습니다.
+        const metadata = item.metadata ?? (await readMetadata(item));
+
         if (item.type === "image") {
-          const metadata = item.metadata as ImageMetadata | undefined;
-
-          if (!metadata) {
-            throw new Error("Image metadata is missing.");
-          }
-
           updateStatus(item.id, "processing", 8);
-          const result = await processImageInBrowser(item.file, imageOptions, metadata, (progress) =>
+          const result = await processImageInBrowser(item.file, imageOptions, metadata as ImageMetadata, (progress) =>
             updateProgress(item.id, progress),
           );
           const namedResult = applyOutputFilename(result, item, outputIndex, filenameTemplate);
@@ -283,15 +253,10 @@ export function MediaWorkspace() {
           return namedResult;
         }
 
-        const metadata = item.metadata as VideoMetadata | undefined;
-
-        if (!metadata) {
-          throw new Error("Video metadata is missing.");
-        }
-
+        const videoMetadata = metadata as VideoMetadata;
         const decision = getBrowserVideoDecision({
           fileSize: item.size,
-          duration: metadata.duration,
+          duration: videoMetadata.duration,
           isMobile: isLikelyMobile(),
         });
 
@@ -305,7 +270,7 @@ export function MediaWorkspace() {
         }
 
         updateStatus(item.id, "processing", 6);
-        const result = await processVideoInBrowser(item.file, videoOptions, metadata, (progress) =>
+        const result = await processVideoInBrowser(item.file, videoOptions, videoMetadata, (progress) =>
           updateProgress(item.id, progress),
         );
         const namedResult = applyOutputFilename(result, item, outputIndex, filenameTemplate);
@@ -320,7 +285,7 @@ export function MediaWorkspace() {
         return undefined;
       }
     },
-    [filenameTemplate, imageOptions, setError, setResult, updateProgress, updateStatus, videoOptions],
+    [filenameTemplate, imageOptions, readMetadata, setError, setResult, updateProgress, updateStatus, videoOptions],
   );
 
   const downloadSingleItem = useCallback(
@@ -470,11 +435,11 @@ export function MediaWorkspace() {
   const startLeftPanelResize = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       event.preventDefault();
-      let nextWidth = leftPanelWidth;
+      let nextWidth = currentPanelWidth;
       const startX = event.clientX;
 
       const handleMove = (moveEvent: PointerEvent) => {
-        nextWidth = clampLeftPanelWidth(leftPanelWidth + moveEvent.clientX - startX);
+        nextWidth = clampLeftPanelWidth(currentPanelWidth + moveEvent.clientX - startX);
         // 끄는 동안 상태를 바꾸면 매 프레임 목록과 미리보기가 다시 그려져 손을 따라오지 못합니다.
         layoutRef.current?.style.setProperty("--source-panel-width", `${nextWidth}px`);
       };
@@ -490,7 +455,7 @@ export function MediaWorkspace() {
       window.addEventListener("pointerup", handleEnd);
       window.addEventListener("pointercancel", handleEnd);
     },
-    [commitLeftPanelWidth, leftPanelWidth],
+    [commitLeftPanelWidth, currentPanelWidth],
   );
 
   const resizeLeftPanelByKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -498,7 +463,7 @@ export function MediaWorkspace() {
 
     if (direction !== 0) {
       event.preventDefault();
-      commitLeftPanelWidth(clampLeftPanelWidth(leftPanelWidth + direction * PANEL_RESIZE_STEP));
+      commitLeftPanelWidth(clampLeftPanelWidth(currentPanelWidth + direction * PANEL_RESIZE_STEP));
     }
   };
 
@@ -515,9 +480,9 @@ export function MediaWorkspace() {
       <header className="safe-x mx-auto flex h-16 w-full max-w-[1760px] shrink-0 items-center gap-3">
         <BrandMark className="size-9 shrink-0 max-sm:hidden" />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-base font-bold leading-6 text-ink max-[359px]:text-sm sm:text-lg">{PROJECT_NAME}</h1>
+          <h1 className="truncate text-base font-bold leading-6 text-ink max-[359px]:text-sm sm:text-lg sm:leading-7">{PROJECT_NAME}</h1>
           <p className="truncate text-sm leading-5 text-muted-foreground max-lg:hidden">
-            이미지와 짧은 영상을 이 기기 안에서 바로 변환합니다.
+            이미지 용량은 가볍게 줄이고, 포맷은 원하는 대로 바꾸세요.
           </p>
         </div>
         {/* 배경 없는 버튼은 아이콘이 화면 가장자리와 줄이 맞도록 남는 여백만큼 당깁니다. */}
@@ -543,9 +508,9 @@ export function MediaWorkspace() {
       <div
         className={cn(
           "safe-x mx-auto flex w-full max-w-[1760px] flex-1 flex-col gap-3 md:grid md:min-h-0 md:grid-cols-[minmax(0,52fr)_minmax(0,48fr)] md:grid-rows-[minmax(0,1fr)_auto] md:pb-4",
-          "xl:grid-cols-[var(--source-panel-width)_12px_minmax(0,1fr)] xl:gap-x-0",
+          "xl:grid-cols-[var(--source-panel-width,640px)_12px_minmax(0,1fr)] xl:gap-x-0",
           // 모바일에서는 고정 실행 바에 마지막 파일이 가리지 않도록 그 높이만큼 비웁니다.
-          hasItems ? "pb-[180px]" : "pb-4",
+          hasItems ? "pb-[208px]" : "pb-4",
         )}
         ref={layoutRef}
         style={workspaceStyle}
@@ -563,7 +528,7 @@ export function MediaWorkspace() {
                   <p className="min-w-0">
                     <button
                       aria-label={`${error.fileName} 위치로 이동`}
-                      className="break-all rounded-xs text-left font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="break-all rounded-xs text-left font-semibold underline underline-offset-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                       type="button"
                       onClick={() => scrollToSourceItem(error.id)}
                     >
@@ -581,30 +546,52 @@ export function MediaWorkspace() {
               data-testid="source-queue-card"
               className="flex flex-col rounded-lg bg-card md:min-h-0 md:flex-1 md:overflow-hidden"
             >
-              <div className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pb-1 pt-5 sm:px-5">
-                <h2 className="text-xl font-bold leading-7 text-ink">
-                  파일 목록{" "}
-                  <span className="text-link" data-testid="metric-total">
-                    {items.length}
-                  </span>
-                </h2>
-                <div className="flex flex-wrap items-center gap-x-3 text-[13px] leading-5 text-muted-foreground">
-                  <Metric testId="metric-images">
-                    <ImageIcon className="size-4" />
-                    이미지 {imageCount}
-                  </Metric>
-                  <Metric testId="metric-videos">
-                    <VideoIcon className="size-4" />
-                    영상 {videoCount}
-                  </Metric>
-                  <Metric testId="metric-input-total-size">원본 {formatBytes(totalInputSize)}</Metric>
-                  {convertedCount > 0 ? (
-                    <>
-                      <Metric testId="metric-output-total-size">결과 {formatBytes(totalOutputSize)}</Metric>
-                      <Metric testId="metric-converted">완료 {convertedCount}</Metric>
-                    </>
-                  ) : null}
+              <div className="shrink-0 px-4 pb-2 pt-5 sm:px-5">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-xl font-bold leading-7 text-ink">
+                    파일 목록{" "}
+                    <span className="text-link" data-testid="metric-total">
+                      {items.length}
+                    </span>
+                  </h2>
+                  <p className="flex shrink-0 items-center gap-3 text-[13px] leading-5 text-muted-foreground">
+                    <span className="inline-flex items-center gap-1" data-testid="metric-images">
+                      <ImageIcon className="size-4" />
+                      이미지 {imageCount}
+                    </span>
+                    <span className="inline-flex items-center gap-1" data-testid="metric-videos">
+                      <VideoIcon className="size-4" />
+                      영상 {videoCount}
+                    </span>
+                  </p>
                 </div>
+                {/* 결과가 나와도 앞의 두 값이 밀리지 않도록, 길어지는 결과 칸을 맨 뒤에 넓게 둡니다. */}
+                <dl className="mt-3 grid grid-cols-[auto_auto_1fr] gap-x-3 rounded-md bg-secondary px-4 py-3 sm:grid-cols-[1fr_1fr_2fr]">
+                  <SummaryMetric label="변환 완료" testId="metric-converted">
+                    {/* 변환 중 자릿수가 늘어도 뒤의 값이 밀리지 않게 합니다. */}
+                    <SlotNumber minWidth={`${String(items.length).length}ch`} value={convertedCount} />
+                    <span className="font-medium text-muted-foreground">/{items.length}</span>
+                  </SummaryMetric>
+                  <SummaryMetric label="원본 용량" testId="metric-input-total-size">
+                    {formatBytes(totalInputSize)}
+                  </SummaryMetric>
+                  <SummaryMetric
+                    label="결과 용량"
+                    note={
+                      convertedCount > 0 ? (
+                        <Badge
+                          className="ml-2 max-sm:bg-transparent max-sm:p-0 max-[359px]:sr-only"
+                          variant={totalOutputSize > convertedInputSize ? "warning" : "success"}
+                        >
+                          {formatPercentChange(convertedInputSize, totalOutputSize)}
+                        </Badge>
+                      ) : null
+                    }
+                    testId="metric-output-total-size"
+                  >
+                    {convertedCount > 0 ? formatBytes(totalOutputSize) : <span className="text-faint">-</span>}
+                  </SummaryMetric>
+                </dl>
               </div>
               <BatchFileList
                 checkedIds={checkedIds}
@@ -624,8 +611,18 @@ export function MediaWorkspace() {
                 onRemoveChecked={() => setRemoveCheckedConfirmOpen(true)}
                 onToggleChecked={toggleCheckedItem}
               />
+              {unsavedCount > 0 ? (
+                <p
+                  className="shrink-0 bg-warning-soft px-4 py-2.5 text-[13px] leading-5 text-warning-deep sm:px-5"
+                  role="status"
+                >
+                  파일 {unsavedCount}개는 임시 저장하지 못해, 새로고침하면 목록에서 사라집니다.
+                </p>
+              ) : null}
             </section>
-          ) : null}
+          ) : (
+            <div className="hidden flex-1 rounded-lg bg-card md:restoring:block" />
+          )}
         </aside>
 
         <div
@@ -633,8 +630,8 @@ export function MediaWorkspace() {
           aria-orientation="vertical"
           aria-valuemax={MAX_LEFT_PANEL_WIDTH}
           aria-valuemin={MIN_LEFT_PANEL_WIDTH}
-          aria-valuenow={leftPanelWidth}
-          className="group hidden touch-none cursor-col-resize items-center justify-center focus-visible:outline-none xl:row-span-2 xl:flex"
+          aria-valuenow={currentPanelWidth}
+          className="group hidden touch-none cursor-col-resize items-center justify-center focus-visible:outline-hidden xl:row-span-2 xl:flex"
           role="separator"
           tabIndex={0}
           title="끌어서 목록 너비 조절"
@@ -654,7 +651,7 @@ export function MediaWorkspace() {
             // 열 때는 바로 보여야 안쪽으로 포커스를 옮길 수 있고, 닫을 때는 다 내려간 뒤에 숨겨야 합니다.
             isPreviewSheetOpen
               ? "max-md:transition-transform"
-              : "max-md:invisible max-md:translate-y-full max-md:transition-[transform,visibility]",
+              : "max-md:invisible max-md:translate-y-full max-md:transition-[translate,visibility]",
           )}
           data-testid="media-main-panel"
           ref={previewRef}
@@ -672,6 +669,12 @@ export function MediaWorkspace() {
               </Button>
             }
             item={selectedItem}
+            settings={
+              selectedItem?.type === "video" ? getVideoSettingsSummary(videoOptions) : getImageSettingsSummary(imageOptions)
+            }
+            onDownload={(id) => {
+              void downloadSingleItem(id);
+            }}
           />
         </section>
 
@@ -694,7 +697,9 @@ export function MediaWorkspace() {
           onDownloadSelected={() => {
             void downloadCheckedItems();
           }}
-        />
+        >
+          {isMobile && selectedItem ? <QuickPreview item={selectedItem} onOpen={() => setPreviewOpen(true)} /> : null}
+        </DownloadPanel>
       </div>
 
       <InspectorDrawer
@@ -739,11 +744,26 @@ export function MediaWorkspace() {
   );
 }
 
-function Metric({ children, testId }: { children: ReactNode; testId: string }) {
+/** 목록 요약의 한 칸. 이름은 작게, 값은 크게 두어 숫자부터 읽히게 합니다. */
+function SummaryMetric({
+  children,
+  label,
+  note,
+  testId,
+}: {
+  children: ReactNode;
+  label: string;
+  note?: ReactNode;
+  testId: string;
+}) {
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap" data-testid={testId}>
-      {children}
-    </span>
+    <div className="min-w-0 whitespace-nowrap" data-testid={testId}>
+      <dt className="text-[13px] leading-5 text-muted-foreground">{label}</dt>
+      <dd className="flex h-6 items-center text-base font-bold text-ink">
+        {children}
+        {note}
+      </dd>
+    </div>
   );
 }
 
@@ -873,6 +893,31 @@ function getResultFormat(result: ProcessResult) {
   }
 
   return result.mimeType.split("/").pop()?.toLowerCase() || "converted";
+}
+
+/** 고른 파일을 목록에 넣을 항목으로 바꿉니다. 지원하지 않는 파일도 이유를 알 수 있게 실패 상태로 넣습니다. */
+function toUploadedMedia(file: File): UploadedMedia {
+  const validation = validateMediaFile(file);
+  const base = { id: createMediaId(), file, name: file.name, size: file.size, progress: 0 };
+
+  return validation.ok
+    ? {
+        ...base,
+        type: validation.mediaType,
+        mimeType: file.type,
+        objectUrl: URL.createObjectURL(file),
+        status: "idle",
+        warnings: validation.warnings,
+      }
+    : {
+        ...base,
+        type: getFallbackMediaType(file),
+        mimeType: file.type || "unknown",
+        objectUrl: "",
+        status: "failed",
+        warnings: [],
+        error: validation.error,
+      };
 }
 
 function createMediaId() {
