@@ -63,6 +63,10 @@ type BatchFileListProps = {
   onRemoveFolder: (folderKey: string) => void;
 };
 
+/** 폴더 구분에 쓰는 보라. 선택(파랑)·삭제(빨강)와 한눈에 갈립니다. */
+const GROUP_TOOL_CLASS =
+  "folder-tint px-2 text-[hsl(var(--folder))] [--tint-hue:268] hover:text-[hsl(var(--folder))]";
+
 export function BatchFileList({
   ref,
   items,
@@ -242,7 +246,7 @@ export function BatchFileList({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-1 [container-type:inline-size] sm:px-5">
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 [container-type:inline-size] sm:px-5">
         <p
           aria-live="polite"
           className="shrink-0 text-sm font-medium text-muted-foreground [@container_(max-width:290px)]:sr-only"
@@ -252,12 +256,23 @@ export function BatchFileList({
         {/* 목록이 좁으면 아이콘을, 더 좁으면 실행 바에도 있는 선택 개수를 빼서 세 버튼이 한 줄에 들어오게 합니다. */}
         <div className="ml-auto flex items-center justify-end sm:gap-1 [@container_(max-width:380px)]:[&_svg]:hidden">
           {shouldShowGroupHeaders ? (
-            <Button className="px-2" size="sm" variant="ghost" onClick={toggleAllGroups}>
+            <Button className={GROUP_TOOL_CLASS} size="sm" variant="ghost" onClick={toggleAllGroups}>
               {areAllGroupsCollapsed ? <ExpandIcon /> : <CollapseIcon />}
-              {areAllGroupsCollapsed ? "그룹 펼치기" : "그룹 접기"}
+              {/* 긴 문구의 자리를 늘 잡아 두어, 누를 때마다 버튼 크기가 바뀌지 않게 합니다. */}
+              <span className="grid text-left [&>*]:col-start-1 [&>*]:row-start-1">
+                <span aria-hidden="true" className="invisible">
+                  그룹 펼치기
+                </span>
+                <span>{areAllGroupsCollapsed ? "그룹 펼치기" : "그룹 접기"}</span>
+              </span>
             </Button>
           ) : null}
-          <Button className="px-2" size="sm" variant="ghost" onClick={() => onToggleAll(!allChecked)}>
+          <Button
+            className="px-2 text-link hover:bg-link-soft hover:text-link-deep"
+            size="sm"
+            variant="ghost"
+            onClick={() => onToggleAll(!allChecked)}
+          >
             {allChecked ? <SelectNoneIcon /> : <SelectAllIcon />}
             {allChecked ? "전체 해제" : "전체 선택"}
           </Button>
@@ -276,7 +291,7 @@ export function BatchFileList({
         </div>
       </div>
       <ListMotion
-        className="flex flex-col gap-3 px-2 pb-3 pt-1 [scrollbar-gutter:stable] sm:px-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
+        className="flex flex-col gap-5 px-2 pb-3 pt-2 [scrollbar-gutter:stable] sm:px-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
         foldKey={[...folderFolds].map((entry) => entry.join(":")).join()}
         layoutKey={items.map((item) => item.id).join()}
         listRef={listRef}
@@ -296,8 +311,9 @@ export function BatchFileList({
             <section
               key={group.key}
               className={cn(
-                // 하위 폴더 한 단계의 폭. 태블릿은 목록이 좁아 데스크톱의 절반만 밉니다.
-                "flex flex-col gap-1 [--tree-step:16px] md:[--tree-step:8px] xl:[--tree-step:16px]",
+                // tree-step은 하위 폴더 한 단계의 폭, tree-inset은 선에서 폴더까지의 거리. 태블릿은 목록이 좁아 덜 밉니다.
+                // step이 inset보다 커야 선이 부모 폴더의 바로 아래에서 시작합니다.
+                "flex flex-col gap-(--folder-gap) [--folder-gap:8px] [--tree-inset:12px] [--tree-step:16px] md:[--tree-inset:10px] md:[--tree-step:12px] xl:[--tree-inset:12px] xl:[--tree-step:16px]",
                 tintHue !== undefined && "folder-tint",
               )}
               data-media-group-key={group.key}
@@ -722,10 +738,10 @@ function ItemCount({ count }: { count: number }) {
 
 /**
  * 하위 폴더 왼쪽의 선. 단계(`--depth`)마다 `--tree-step`만큼 오른쪽에 있습니다.
- * 위로 4px 더 올려 폴더 사이 간격(gap-1)을 메우므로 선이 끊기지 않습니다.
+ * 폴더 사이 간격(`--folder-gap`)만큼 위로 더 올려 그 틈을 메우므로 선이 끊기지 않습니다.
  */
 const GUIDE_LINE_CLASS =
-  "pointer-events-none absolute -top-1 border-l-[1.5px] border-[hsl(var(--folder-line)/0.8)] max-sm:hidden";
+  "pointer-events-none absolute -top-(--folder-gap) border-l-[1.5px] border-[hsl(var(--folder-line)/0.8)] max-sm:hidden";
 
 /**
  * 최상위 그룹 안의 하위 폴더 한 구역. 소제목으로 그 폴더의 파일만 체크하거나 접습니다.
@@ -760,7 +776,7 @@ function SubfolderSection({
     <div
       className={cn(
         "relative flex flex-col gap-0.5",
-        guide.childLevel && (guide.depth === 0 ? "sm:pl-[calc(var(--tree-step)+12px)]" : "sm:pl-[var(--tree-step)]"),
+        guide.childLevel && (guide.depth === 0 ? "sm:pl-[calc(var(--tree-step)+var(--tree-inset))]" : "sm:pl-[var(--tree-step)]"),
       )}
       role="list"
     >
@@ -770,7 +786,7 @@ function SubfolderSection({
           className={cn(
             GUIDE_LINE_CLASS,
             "bottom-0",
-            guide.depth === 0 ? "left-[var(--tree-step)]" : "left-[calc(var(--tree-step)-12px)]",
+            guide.depth === 0 ? "left-[var(--tree-step)]" : "left-[calc(var(--tree-step)-var(--tree-inset))]",
           )}
         />
       ) : null}
@@ -789,7 +805,7 @@ function SubfolderSection({
     // 모바일은 행을 밀면 파일명이 잘려 소제목만 들여씁니다.
     <div
       aria-label={label}
-      className="relative flex flex-col gap-1 sm:pl-[calc(var(--depth)*var(--tree-step)+12px)]"
+      className="relative flex flex-col gap-(--folder-gap) sm:pl-[calc(var(--depth)*var(--tree-step)+var(--tree-inset))]"
       role="group"
       style={{ "--depth": guide.depth } as CSSProperties}
     >
@@ -808,7 +824,7 @@ function SubfolderSection({
         {guide.isLast ? (
           <span
             aria-hidden="true"
-            className={cn(GUIDE_LINE_CLASS, "bottom-1/2 right-full w-3 rounded-bl-[10px] border-b-[1.5px]")}
+            className={cn(GUIDE_LINE_CLASS, "bottom-1/2 right-full w-(--tree-inset) rounded-bl-[10px] border-b-[1.5px]")}
           />
         ) : null}
         <FolderCheckbox

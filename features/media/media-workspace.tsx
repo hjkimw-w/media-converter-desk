@@ -18,7 +18,15 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SlotNumber } from "@/components/ui/slot-number";
 import { BrandMark } from "@/components/ui/graphics";
-import { CloseIcon, ErrorCircleIcon, HelpIcon, ImageIcon, SettingsIcon, VideoIcon } from "@/components/ui/icons";
+import {
+  ArrowRightIcon,
+  CloseIcon,
+  ErrorCircleIcon,
+  HelpIcon,
+  ImageIcon,
+  SettingsIcon,
+  VideoIcon,
+} from "@/components/ui/icons";
 import { PROJECT_NAME } from "@/constants/project";
 import { DownloadPanel } from "@/features/download/download-panel";
 import { ImageSettingsPanel } from "@/features/image/image-settings-panel";
@@ -540,7 +548,8 @@ export function MediaWorkspace() {
               data-testid="source-queue-card"
               className="flex flex-col rounded-lg bg-card md:min-h-0 md:flex-1 md:overflow-hidden"
             >
-              <div className="shrink-0 px-4 pb-2 pt-5 [container-type:inline-size] sm:px-5">
+              {/* 아래 도구 줄이 요약이 아닌 폴더 목록과 한 묶음으로 보이도록, 도구 줄 위를 아래보다 넓게 띄웁니다. */}
+              <div className="shrink-0 px-4 pb-7 pt-5 [container-type:inline-size] sm:px-5">
                 {/* 목록이 넓으면 결과 zip 이름을 제목과 같은 줄에, 좁으면 이름이 잘리지 않게 다음 줄에 둡니다. */}
                 <div className="flex flex-wrap items-center justify-between gap-3 @min-[460px]:flex-nowrap">
                   <div className="shrink-0">
@@ -577,7 +586,14 @@ export function MediaWorkspace() {
                     <SlotNumber minWidth={`${String(items.length).length}ch`} value={convertedCount} />
                     <span className="font-medium text-muted-foreground">/{items.length}</span>
                   </SummaryMetric>
-                  <SummaryMetric label="원본 용량" testId="metric-input-total-size">
+                  <SummaryMetric
+                    label="원본 용량"
+                    note={
+                      // 6px은 칸 사이 간격의 절반. 두 값의 한가운데에 놓이게 합니다.
+                      <ArrowRightIcon className="ml-2 size-4 shrink-0 text-faint [@container_(min-width:480px)]:mx-auto [@container_(min-width:480px)]:translate-x-1.5" />
+                    }
+                    testId="metric-input-total-size"
+                  >
                     {formatBytes(totalInputSize)}
                   </SummaryMetric>
                   <SummaryMetric

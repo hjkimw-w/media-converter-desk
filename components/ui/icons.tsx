@@ -57,6 +57,13 @@ export const CloseIcon: IconComponent = (props) => (
   </Icon>
 );
 
+/** 원본에서 결과로 이어진다는 뜻. 펼치기와 헷갈리지 않게 꼬리를 답니다. */
+export const ArrowRightIcon: IconComponent = (props) => (
+  <Icon {...props}>
+    <path d="M5 12h13.5m-5.5-6 6 6-6 6" />
+  </Icon>
+);
+
 export const ChevronRightIcon: IconComponent = (props) => (
   <Icon {...props}>
     <path d="m9.5 6 6 6-6 6" />
