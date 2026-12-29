@@ -79,7 +79,7 @@ type UploadErrorItem = {
 export function MediaWorkspace() {
   const [uploadErrors, setUploadErrors] = useState<UploadErrorItem[]>([]);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(() => new Set());
-  const [leftPanelWidth, setLeftPanelWidth] = useState(DEFAULT_LEFT_PANEL_WIDTH);
+  const [leftPanelWidth, setLeftPanelWidth] = useState<number>();
   const [isInspectorOpen, setInspectorOpen] = useState(false);
   const [isRemoveCheckedConfirmOpen, setRemoveCheckedConfirmOpen] = useState(false);
   const [folderKeyPendingRemoval, setFolderKeyPendingRemoval] = useState<string>();
@@ -139,7 +139,10 @@ export function MediaWorkspace() {
     selectedItem?.type === "image" ? imageOptions.outputFormat : selectedItem?.type === "video" ? videoOptions.outputFormat : undefined;
   const hasItems = items.length > 0;
   const isPreviewSheetOpen = isMobile && isPreviewOpen;
-  const workspaceStyle = { "--source-panel-width": `${leftPanelWidth}px` } as CSSProperties;
+  const currentPanelWidth = leftPanelWidth ?? DEFAULT_LEFT_PANEL_WIDTH;
+  // 저장값을 읽기 전에는 비워 두어, 첫 페인트 전에 <html>에 적용한 너비가 그대로 보이게 합니다.
+  const workspaceStyle =
+    leftPanelWidth === undefined ? undefined : ({ "--source-panel-width": `${leftPanelWidth}px` } as CSSProperties);
 
   useModal({ isOpen: isPreviewSheetOpen, containerRef: previewRef, onClose: () => setPreviewOpen(false) });
 
@@ -429,11 +432,11 @@ export function MediaWorkspace() {
   const startLeftPanelResize = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       event.preventDefault();
-      let nextWidth = leftPanelWidth;
+      let nextWidth = currentPanelWidth;
       const startX = event.clientX;
 
       const handleMove = (moveEvent: PointerEvent) => {
-        nextWidth = clampLeftPanelWidth(leftPanelWidth + moveEvent.clientX - startX);
+        nextWidth = clampLeftPanelWidth(currentPanelWidth + moveEvent.clientX - startX);
         // 끄는 동안 상태를 바꾸면 매 프레임 목록과 미리보기가 다시 그려져 손을 따라오지 못합니다.
         layoutRef.current?.style.setProperty("--source-panel-width", `${nextWidth}px`);
       };
@@ -449,7 +452,7 @@ export function MediaWorkspace() {
       window.addEventListener("pointerup", handleEnd);
       window.addEventListener("pointercancel", handleEnd);
     },
-    [commitLeftPanelWidth, leftPanelWidth],
+    [commitLeftPanelWidth, currentPanelWidth],
   );
 
   const resizeLeftPanelByKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -457,7 +460,7 @@ export function MediaWorkspace() {
 
     if (direction !== 0) {
       event.preventDefault();
-      commitLeftPanelWidth(clampLeftPanelWidth(leftPanelWidth + direction * PANEL_RESIZE_STEP));
+      commitLeftPanelWidth(clampLeftPanelWidth(currentPanelWidth + direction * PANEL_RESIZE_STEP));
     }
   };
 
@@ -502,7 +505,7 @@ export function MediaWorkspace() {
       <div
         className={cn(
           "safe-x mx-auto flex w-full max-w-[1760px] flex-1 flex-col gap-3 md:grid md:min-h-0 md:grid-cols-[minmax(0,52fr)_minmax(0,48fr)] md:grid-rows-[minmax(0,1fr)_auto] md:pb-4",
-          "xl:grid-cols-[var(--source-panel-width)_12px_minmax(0,1fr)] xl:gap-x-0",
+          "xl:grid-cols-[var(--source-panel-width,640px)_12px_minmax(0,1fr)] xl:gap-x-0",
           // 모바일에서는 고정 실행 바에 마지막 파일이 가리지 않도록 그 높이만큼 비웁니다.
           hasItems ? "pb-[208px]" : "pb-4",
         )}
@@ -595,7 +598,7 @@ export function MediaWorkspace() {
           aria-orientation="vertical"
           aria-valuemax={MAX_LEFT_PANEL_WIDTH}
           aria-valuemin={MIN_LEFT_PANEL_WIDTH}
-          aria-valuenow={leftPanelWidth}
+          aria-valuenow={currentPanelWidth}
           className="group hidden touch-none cursor-col-resize items-center justify-center focus-visible:outline-hidden xl:row-span-2 xl:flex"
           role="separator"
           tabIndex={0}
