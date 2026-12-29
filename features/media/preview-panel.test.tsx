@@ -210,6 +210,111 @@ describe("PreviewPanel", () => {
     expect(originalFrame.scrollTop).toBe(0);
   });
 
+  describe("이미지 위에서 스크롤할 때", () => {
+    const frameSize = { clientHeight: 200, clientWidth: 400, scrollHeight: 200, scrollLeft: 0, scrollTop: 0, scrollWidth: 400 };
+
+    function setup() {
+      render(<PreviewPanel item={createConvertedImage()} />);
+      const frames = screen.getAllByTestId("media-preview-frame");
+      frames.forEach((frame) => setScrollState(frame, frameSize));
+
+      return { frames, zoomInput: screen.getByLabelText("확대 비율") };
+    }
+
+    it("위로 굴리면 확대하고 아래로 굴리면 축소하며 페이지는 스크롤하지 않아야 한다", () => {
+      const { frames, zoomInput } = setup();
+
+      // fireEvent는 preventDefault가 불리면 false를 돌려줍니다.
+      expect(fireEvent.wheel(frames[0], { deltaY: -500 })).toBe(false);
+      expect(zoomInput).toHaveValue("200");
+      fireEvent.wheel(frames[1], { deltaY: 500 });
+      expect(zoomInput).toHaveValue("100");
+    });
+
+    it("두 이미지 모두 마우스가 가리키는 지점이 제자리에 있어야 한다", () => {
+      const { frames } = setup();
+
+      fireEvent.wheel(frames[0], { clientX: 100, clientY: 150, deltaY: -500 });
+
+      // 가리킨 지점(100, 150)은 두 배가 되면 (200, 300)이므로 그 차이만큼 밀려야 합니다.
+      frames.forEach((frame) => expect([frame.scrollLeft, frame.scrollTop]).toEqual([100, 150]));
+    });
+
+    it("크게 축소해도 브라우저가 스크롤을 자르기 전 위치를 기준으로 맞춰야 한다", () => {
+      const { frames, zoomInput } = setup();
+      fireEvent.wheel(frames[0], { deltaY: -1000 });
+      expect(zoomInput).toHaveValue("400");
+
+      frames.forEach((frame) => {
+        // 내용이 줄면 스크롤 위치도 남은 범위 안으로 잘리는 브라우저 동작을 흉내 냅니다.
+        let scrollTop = 600;
+        const getMax = () => (frame.clientHeight * parseFloat(frame.querySelector("img")!.style.height)) / 100 - frame.clientHeight;
+        Object.defineProperty(frame, "scrollTop", {
+          configurable: true,
+          get: () => (scrollTop = Math.min(scrollTop, getMax())),
+          set: (value: number) => (scrollTop = value),
+        });
+      });
+      fireEvent.wheel(frames[0], { clientY: 200, deltaY: 500 });
+
+      // 맨 아래(800)를 가리키고 반으로 줄이면 그 지점은 400이므로 스크롤은 200이어야 합니다.
+      frames.forEach((frame) => expect(frame.scrollTop).toBe(200));
+    });
+
+    it("트랙패드처럼 조금씩 굴려도 배율이 쌓여야 한다", () => {
+      const { frames, zoomInput } = setup();
+
+      for (let index = 0; index < 250; index += 1) {
+        fireEvent.wheel(frames[0], { deltaY: -2 });
+      }
+
+      expect(zoomInput).toHaveValue("200");
+    });
+
+    it.each([
+      ["좌우로 밀 때", { deltaX: 80, deltaY: 10 }],
+      ["브라우저 확대 조합일 때", { ctrlKey: true, deltaY: -100 }],
+    ])("%s는 브라우저 동작을 막지 않아야 한다", (_label, init) => {
+      const { frames, zoomInput } = setup();
+
+      expect(fireEvent.wheel(frames[0], init)).toBe(true);
+      expect(zoomInput).toHaveValue("100");
+    });
+
+    it("모바일 너비에서는 배율을 바꾸지 않아야 한다", () => {
+      vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 767px)" }));
+      const { frames, zoomInput } = setup();
+
+      expect(fireEvent.wheel(frames[0], { deltaY: -500 })).toBe(true);
+      expect(zoomInput).toHaveValue("100");
+      vi.unstubAllGlobals();
+    });
+  });
+
+  it("이미지를 직접 스크롤해도 원본과 결과가 같은 곳을 보여야 한다", () => {
+    render(<PreviewPanel item={createConvertedImage()} />);
+    const [original, result] = screen.getAllByTestId("media-preview-frame");
+    const size = { clientHeight: 200, clientWidth: 400, scrollHeight: 400, scrollWidth: 800 };
+
+    setScrollState(original, { ...size, scrollLeft: 120, scrollTop: 40 });
+    setScrollState(result, { ...size, scrollLeft: 0, scrollTop: 0 });
+    fireEvent.scroll(original);
+
+    expect([result.scrollLeft, result.scrollTop]).toEqual([120, 40]);
+  });
+
+  it("확대해서 옮겨 둔 채 변환이 끝나면 결과도 원본과 같은 곳을 보여야 한다", () => {
+    const item = createConvertedImage();
+    const { rerender } = render(<PreviewPanel item={{ ...item, result: undefined }} />);
+    const [original] = screen.getAllByTestId("media-preview-frame");
+
+    setScrollState(original, { clientHeight: 200, clientWidth: 400, scrollHeight: 400, scrollLeft: 120, scrollTop: 40, scrollWidth: 800 });
+    rerender(<PreviewPanel item={item} />);
+    const [, result] = screen.getAllByTestId("media-preview-frame");
+
+    expect([result.scrollLeft, result.scrollTop]).toEqual([120, 40]);
+  });
+
   it("파일이 없으면 무엇을 해야 하는지 안내해야 한다", () => {
     render(<PreviewPanel />);
 

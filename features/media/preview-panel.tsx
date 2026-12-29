@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type UIEvent } from "react";
 import type { ApiError, MediaWarning, UploadedMedia } from "@/types/media";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,11 +22,13 @@ import { buildPreviewMetadata, type PreviewMetadataRow } from "@/lib/media/previ
 import {
   MAX_PREVIEW_ZOOM,
   MIN_PREVIEW_ZOOM,
-  anchorScrollToCenter,
+  anchorScroll,
   parseZoomInput,
   largeStepZoom,
   stepZoom,
+  wheelZoom,
 } from "@/lib/media/preview-zoom";
+import { MOBILE_QUERY } from "@/hooks/use-media-query";
 import type { SettingsSummary } from "@/lib/media/settings-summary";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -43,18 +45,43 @@ type PreviewPanelProps = {
 
 type PreviewPaneKey = "original" | "result";
 
+const ZOOM_CENTER = { x: 0.5, y: 0.5 };
+/** Firefox는 마우스 휠을 px이 아닌 줄 수로 알립니다. */
+const WHEEL_LINE_PX = 25;
+
 export function PreviewPanel({ item, action, settings, onDownload }: PreviewPanelProps) {
-  const [zoom, setZoom] = useState(100);
+  /**
+   * `anchor`는 배율이 바뀌어도 제자리에 있어야 할 지점입니다. 프레임의 왼쪽 위가 0, 오른쪽 아래가 1입니다.
+   * `scroll`은 배율을 바꾸기 직전의 위치입니다. 축소한 뒤에 읽으면 브라우저가 줄어든 내용에 맞춰 이미 잘라 놓습니다.
+   */
+  const [{ anchor, scroll, zoom }, setView] = useState({ anchor: ZOOM_CENTER, scroll: { x: 0, y: 0 }, zoom: 100 });
   const appliedZoomRef = useRef(100);
   const previewFramesRef = useRef<Record<PreviewPaneKey, HTMLDivElement | null>>({
     original: null,
     result: null,
   });
-  const setPreviewFrame = useCallback((key: PreviewPaneKey, node: HTMLDivElement | null) => {
-    previewFramesRef.current[key] = node;
+  const setZoom = useCallback((update: (current: number) => number, nextAnchor = ZOOM_CENTER) => {
+    const frame = previewFramesRef.current.original;
+    const currentScroll = { x: frame?.scrollLeft ?? 0, y: frame?.scrollTop ?? 0 };
+
+    setView((current) => ({ anchor: nextAnchor, scroll: currentScroll, zoom: update(current.zoom) }));
   }, []);
-  const setOriginalFrame = useCallback((node: HTMLDivElement | null) => setPreviewFrame("original", node), [setPreviewFrame]);
-  const setResultFrame = useCallback((node: HTMLDivElement | null) => setPreviewFrame("result", node), [setPreviewFrame]);
+  const zoomByWheel = useCallback((event: WheelEvent) => {
+    // 이미 시작된 바깥 스크롤이 이미지 위를 지나는 중이면 취소할 수 없는 이벤트로 옵니다. 이때는 그대로 스크롤되게 둡니다.
+    const isBrowserScroll = !event.cancelable || Math.abs(event.deltaX) > Math.abs(event.deltaY);
+
+    if (isBrowserScroll || event.ctrlKey || event.metaKey || window.matchMedia?.(MOBILE_QUERY).matches) {
+      return;
+    }
+
+    event.preventDefault();
+    const frame = event.currentTarget as HTMLDivElement;
+    const { left, top } = frame.getBoundingClientRect();
+    const pointer = { x: (event.clientX - left) / frame.clientWidth, y: (event.clientY - top) / frame.clientHeight };
+    const delta = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * WHEEL_LINE_PX : event.deltaY;
+
+    setZoom((current) => wheelZoom(current, delta), pointer);
+  }, [setZoom]);
   const syncPreviewPan = useCallback((sourceFrame: HTMLDivElement) => {
     const sourceMaxLeft = getScrollMax(sourceFrame, "x");
     const sourceMaxTop = getScrollMax(sourceFrame, "y");
@@ -73,18 +100,33 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
       frame.scrollTop = sourceMaxTop > 0 && targetMaxTop > 0 ? topRatio * targetMaxTop : sourceFrame.scrollTop;
     });
   }, []);
+  const setPreviewFrame = useCallback(
+    (key: PreviewPaneKey, node: HTMLDivElement | null) => {
+      previewFramesRef.current[key] = node;
+      // React의 onWheel은 passive로 등록되어 페이지 스크롤을 막지 못합니다.
+      node?.addEventListener("wheel", zoomByWheel, { passive: false });
+      const otherFrame = previewFramesRef.current[key === "original" ? "result" : "original"];
 
+      // 확대해서 옮겨 둔 채 변환이 끝나면, 새로 나타난 결과도 같은 곳을 보여야 합니다.
+      if (node && otherFrame) {
+        syncPreviewPan(otherFrame);
+      }
+    },
+    [syncPreviewPan, zoomByWheel],
+  );
+  const setOriginalFrame = useCallback((node: HTMLDivElement | null) => setPreviewFrame("original", node), [setPreviewFrame]);
+  const setResultFrame = useCallback((node: HTMLDivElement | null) => setPreviewFrame("result", node), [setPreviewFrame]);
   /*
-   * 배율이 바뀌면 두 프레임의 스크롤을 화면 중앙 기준으로 다시 잡습니다.
+   * 배율이 바뀌면 두 프레임의 스크롤을 기준 지점(버튼·단축키는 중앙, 스크롤은 마우스 위치)에 맞춰 다시 잡습니다.
    * 이미지 크기는 프레임 대비 zoom% 라 내용 길이가 배율에 정비례하므로,
    * scrollWidth를 재지 않고 배율 비만으로 정확히 보정됩니다.
    */
   useLayoutEffect(() => {
-    const scale = zoom / appliedZoomRef.current;
+    const zooms = { fromZoom: appliedZoomRef.current, toZoom: zoom };
 
     appliedZoomRef.current = zoom;
 
-    if (scale === 1) {
+    if (zooms.fromZoom === zooms.toZoom) {
       return;
     }
 
@@ -93,10 +135,10 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
         return;
       }
 
-      frame.scrollLeft = anchorScrollToCenter(frame.scrollLeft, frame.clientWidth, scale);
-      frame.scrollTop = anchorScrollToCenter(frame.scrollTop, frame.clientHeight, scale);
+      frame.scrollLeft = anchorScroll({ ...zooms, scroll: scroll.x, viewport: frame.clientWidth, anchor: anchor.x });
+      frame.scrollTop = anchorScroll({ ...zooms, scroll: scroll.y, viewport: frame.clientHeight, anchor: anchor.y });
     });
-  }, [zoom]);
+  }, [anchor, scroll, zoom]);
 
   /*
    * -, + 키로도 배율을 조절합니다(Shift와 함께 누르면 100%p). 마우스를 컨트롤까지 옮기지 않고
@@ -131,7 +173,7 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
     window.addEventListener("keydown", handleKeyDown);
 
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [hasPreview]);
+  }, [hasPreview, setZoom]);
 
   if (!item) {
     return (
@@ -153,7 +195,7 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
   const zoomIn = () => setZoom((current) => stepZoom(current, 1));
   const zoomOutFast = () => setZoom((current) => largeStepZoom(current, -1));
   const zoomInFast = () => setZoom((current) => largeStepZoom(current, 1));
-  const fitPreview = () => setZoom(100);
+  const fitPreview = () => setZoom(() => 100);
 
   return (
     <section
@@ -184,9 +226,9 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
         <div className="flex shrink-0 flex-wrap gap-2 [@container_(min-width:600px)]:[&>*]:flex-none">
           {settings ? <SettingsSummaryList settings={settings} /> : null}
           <PreviewZoomControls
-            zoom={zoom}
+            zoom={Math.round(zoom)}
             onFit={fitPreview}
-            onZoomChange={setZoom}
+            onZoomChange={(nextZoom) => setZoom(() => nextZoom)}
             onZoomIn={zoomIn}
             onZoomInFast={zoomInFast}
             onZoomOut={zoomOut}
@@ -565,6 +607,8 @@ function MediaPreview({
     onPointerMove: movePan,
     onPointerUp: stopPan,
     onLostPointerCapture: stopPan,
+    // 스크롤바나 트랙패드로 옮겨도 원본과 결과가 같은 곳을 보게 합니다.
+    onScroll: (event: UIEvent<HTMLDivElement>) => onPanChange(event.currentTarget),
   };
 
   if (item.type === "image" || resultMimeType?.startsWith("image/")) {

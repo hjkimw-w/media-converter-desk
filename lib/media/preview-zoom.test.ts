@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_PREVIEW_ZOOM,
   MIN_PREVIEW_ZOOM,
-  anchorScrollToCenter,
+  anchorScroll,
   clampZoom,
   parseZoomInput,
   largeStepZoom,
   stepZoom,
+  wheelZoom,
 } from "./preview-zoom";
 
 describe("clampZoom", () => {
@@ -69,22 +70,45 @@ describe("parseZoomInput", () => {
   });
 });
 
-describe("anchorScrollToCenter", () => {
+describe("anchorScroll", () => {
   it("확대하면 화면 중앙이 같은 지점을 가리키도록 스크롤을 밀어야 한다", () => {
     // 400px 뷰포트의 중앙은 내용 좌표 200. 2배로 키우면 그 지점은 400이 되므로 중앙에 두려면 200에서 시작한다.
-    expect(anchorScrollToCenter(0, 400, 2)).toBe(200);
-    expect(anchorScrollToCenter(200, 400, 2)).toBe(600);
+    expect(anchorScroll({ scroll: 0, viewport: 400, fromZoom: 100, toZoom: 200 })).toBe(200);
+    expect(anchorScroll({ scroll: 200, viewport: 400, fromZoom: 200, toZoom: 400 })).toBe(600);
+  });
+
+  it("기준 지점을 주면 중앙이 아니라 그 지점이 제자리에 있어야 한다", () => {
+    expect(anchorScroll({ scroll: 0, viewport: 400, fromZoom: 100, toZoom: 200, anchor: 0.25 })).toBe(100);
+    expect(anchorScroll({ scroll: 0, viewport: 400, fromZoom: 100, toZoom: 200, anchor: 0 })).toBe(0);
+  });
+
+  it("100%보다 작을 때 생기는 양쪽 여백을 빼고 계산해야 한다", () => {
+    // 50%면 200px 이미지가 가운데 놓여 양쪽에 100px씩 비고, 중앙은 200%로 키워도 중앙이어야 합니다.
+    expect(anchorScroll({ scroll: 0, viewport: 400, fromZoom: 50, toZoom: 200 })).toBe(200);
   });
 
   it("축소해서 시작점보다 앞으로 가면 0에서 멈춰야 한다", () => {
-    expect(anchorScrollToCenter(100, 400, 0.5)).toBe(0);
+    expect(anchorScroll({ scroll: 100, viewport: 400, fromZoom: 200, toZoom: 100 })).toBe(0);
   });
 
   it("배율이 그대로면 스크롤도 그대로여야 한다", () => {
-    expect(anchorScrollToCenter(137, 400, 1)).toBe(137);
+    expect(anchorScroll({ scroll: 137, viewport: 400, fromZoom: 300, toZoom: 300 })).toBe(137);
   });
 
   it("뷰포트를 아직 못 잰 상태에서도 음수를 내지 않아야 한다", () => {
-    expect(anchorScrollToCenter(0, 0, 2)).toBe(0);
+    expect(anchorScroll({ scroll: 0, viewport: 0, fromZoom: 100, toZoom: 200 })).toBe(0);
+  });
+});
+
+describe("wheelZoom", () => {
+  it("굴린 만큼 같은 비율로 확대·축소하고 되돌리면 처음 배율이어야 한다", () => {
+    expect(wheelZoom(100, -500)).toBe(200);
+    expect(wheelZoom(200, 500)).toBe(100);
+    expect(wheelZoom(wheelZoom(130, -37), 37)).toBeCloseTo(130);
+  });
+
+  it("허용 범위를 벗어나지 않아야 한다", () => {
+    expect(wheelZoom(900, -5000)).toBe(MAX_PREVIEW_ZOOM);
+    expect(wheelZoom(60, 5000)).toBe(MIN_PREVIEW_ZOOM);
   });
 });

@@ -31,7 +31,7 @@ import { OnboardingGuide } from "@/features/onboarding/onboarding-guide";
 import { ThemeToggle } from "@/features/theme/theme-toggle";
 import { FileUploader } from "@/features/upload/file-uploader";
 import { VideoSettingsPanel } from "@/features/video/video-settings-panel";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { useModal } from "@/hooks/use-modal";
 import { useSavedSession } from "@/hooks/use-saved-session";
 import { processVideoInBrowser } from "@/lib/ffmpeg/client";
@@ -69,8 +69,6 @@ import type {
   VideoProcessOptions,
 } from "@/types/media";
 
-/** 한 칸(모바일)과 두 칸(태블릿부터)을 가르는 너비. Tailwind의 `md`와 같습니다. */
-const MOBILE_QUERY = "(max-width: 767px)";
 const PANEL_RESIZE_STEP = 16;
 
 type UploadErrorItem = {
