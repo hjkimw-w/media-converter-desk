@@ -246,7 +246,7 @@ export function BatchFileList({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col [container-type:inline-size]">
       <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 [container-type:inline-size] sm:px-5">
         <p
           aria-live="polite"
@@ -291,8 +291,9 @@ export function BatchFileList({
           ) : null}
         </div>
       </div>
+      {/* 스크롤바 폭은 기기마다 달라, 안쪽 폭을 목록이 아닌 바깥 칸에서 재어 양끝을 위의 요약 칸과 맞춥니다. */}
       <ListMotion
-        className="flex flex-col gap-5 px-2 pb-3 pt-2 [scrollbar-gutter:stable] sm:px-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
+        className="flex flex-col gap-5 pb-3 pl-4 pt-2 [scrollbar-gutter:stable] sm:pl-5 [&>*]:w-[calc(100cqw-2rem)] sm:[&>*]:w-[calc(100cqw-2.5rem)] md:min-h-0 md:flex-1 md:overflow-y-auto"
         foldKey={[...folderFolds].map((entry) => entry.join(":")).join()}
         layoutKey={items.map((item) => item.id).join()}
         listRef={listRef}
@@ -439,6 +440,8 @@ export function BatchFileList({
                           onPointerCancel={cancelItemDrag}
                           className={cn(
                             "group/row relative flex w-full cursor-pointer items-center gap-1 rounded-md py-2 pr-1 transition-[background-color,box-shadow] duration-150 hover:bg-secondary/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-2",
+                            // 폴더 줄과 같은 색을 연하게 깔아, 폴더와 그 안의 파일을 구분합니다.
+                            group.isFolder && "bg-secondary/35",
                             isUnsupported && "bg-destructive-soft/60",
                             // 모바일에서는 미리보기가 시트로 따로 떠서, 옆 칸과 짝을 보여줄 때만 강조합니다.
                             selectedId === item.id && "md:bg-link-soft md:hover:bg-link-soft",
@@ -834,7 +837,7 @@ function SubfolderSection({
         />
       ))}
       <div
-        className="relative isolate flex min-h-11 scroll-mt-2 items-center gap-1 rounded-sm bg-secondary/60 pl-3 pr-3 max-sm:ml-[calc(var(--depth)*12px)] xl:min-h-10"
+        className="relative isolate flex min-h-11 scroll-mt-2 items-center gap-1 rounded-sm bg-secondary pl-3 pr-3 max-sm:ml-[calc(var(--depth)*12px)] xl:min-h-10"
         data-motion-key={`folder:${sectionKey}`}
       >
         {guide.isLast ? (

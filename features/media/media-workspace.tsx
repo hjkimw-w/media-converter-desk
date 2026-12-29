@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SlotNumber } from "@/components/ui/slot-number";
-import { BrandMark } from "@/components/ui/graphics";
+import { BrandMark, CatGraphic } from "@/components/ui/graphics";
 import {
   ArrowRightIcon,
   CloseIcon,
@@ -700,6 +700,17 @@ export function MediaWorkspace() {
             }}
           />
           {selectedItem ? <ZoomMarginHint /> : null}
+          {/* 구석에 고정하면 다운로드 버튼을 가리므로 실행 바 위에 앉히고, 바깥 여백이 생기는 너비부터 화면 구석에 둡니다.
+              창이 낮으면 정보 표가 스크롤되면서 고양이 뒤로 지나가므로 숨깁니다. */}
+          <button
+            aria-label="고양이에게 사용법 물어보기"
+            className="group absolute -bottom-3 right-2 w-12 rounded-md transition-[scale] duration-150 ease-soft active:scale-[0.97] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring max-md:hidden lg:w-[60px] xl:right-5 xl:w-[76px] max-[2048px]:[@media(max-height:679px)]:hidden min-[2048px]:fixed min-[2048px]:bottom-4"
+            title="고양이에게 사용법 물어보기"
+            type="button"
+            onClick={() => setGuideOpen(true)}
+          >
+            <CatGraphic />
+          </button>
         </section>
 
         <DownloadPanel

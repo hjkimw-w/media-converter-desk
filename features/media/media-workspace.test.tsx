@@ -732,6 +732,16 @@ describe("MediaWorkspace - 최초 접속 안내", () => {
     await waitFor(() => expect(screen.queryByTestId("onboarding-guide")).not.toBeInTheDocument());
   });
 
+  it("고양이를 누르면 사용법 안내가 열려야 한다", async () => {
+    document.cookie = buildOnboardingCookie();
+
+    render(<MediaWorkspace />);
+
+    fireEvent.click(screen.getByRole("button", { name: "고양이에게 사용법 물어보기" }));
+
+    expect(await screen.findByRole("dialog", { name: /사용법/ })).toBeInTheDocument();
+  });
+
   it("헤더의 사용법 버튼으로 안내를 다시 열 수 있어야 한다", async () => {
     document.cookie = buildOnboardingCookie();
 
