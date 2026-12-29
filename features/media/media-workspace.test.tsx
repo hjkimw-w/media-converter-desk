@@ -306,6 +306,81 @@ describe("MediaWorkspace", () => {
   });
 });
 
+describe("MediaWorkspace - 파일 추가", () => {
+  const upload = (...names: string[]) =>
+    fireEvent.change(screen.getByLabelText("파일 추가"), {
+      target: { files: names.map((name) => new File(["x"], name, { type: "image/png" })) },
+    });
+  /** jsdom은 이미지를 읽지 않으므로 끝나는 때와 결과를 직접 정합니다. */
+  const stubImageLoading = (event: "onload" | "onerror") =>
+    vi.stubGlobal(
+      "Image",
+      class {
+        naturalWidth = 640;
+        naturalHeight = 480;
+        onload?: () => void;
+        onerror?: () => void;
+
+        set src(_value: string) {
+          queueMicrotask(() => this[event]?.());
+        }
+      },
+    );
+
+  beforeEach(() => {
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn((file: File) => `blob:${file.name}`) });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    useMediaStore.setState({ items: [], selectedId: undefined });
+    vi.mocked(processImageInBrowser).mockClear();
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("파일 정보를 다 읽기 전에도 고른 파일이 한 번에 모두 나타나야 한다", () => {
+    render(<MediaWorkspace />);
+
+    upload("a.png", "b.png", "c.png");
+
+    expect(screen.getByTestId("metric-total")).toHaveTextContent("3");
+    expect(screen.getAllByRole("checkbox", { name: /\.png 선택$/ })).toHaveLength(3);
+  });
+
+  it("먼저 나타난 파일의 크기 정보가 뒤이어 모두 채워져야 한다", async () => {
+    stubImageLoading("onload");
+    render(<MediaWorkspace />);
+
+    upload("a.png", "b.png");
+
+    await waitFor(() =>
+      expect(useMediaStore.getState().items.map((item) => item.metadata?.width)).toEqual([640, 640]),
+    );
+  });
+
+  it("읽을 수 없는 파일은 실패로 표시하고 다음 파일을 이어서 읽어야 한다", async () => {
+    stubImageLoading("onerror");
+    render(<MediaWorkspace />);
+
+    upload("a.png", "b.png");
+
+    await waitFor(() =>
+      expect(useMediaStore.getState().items.map((item) => item.error?.code)).toEqual(["metadata_failed", "metadata_failed"]),
+    );
+  });
+
+  it("파일 정보를 읽기 전에 변환을 눌러도 정보를 읽어 변환해야 한다", async () => {
+    render(<MediaWorkspace />);
+    upload("a.png");
+    stubImageLoading("onload");
+
+    fireEvent.click(screen.getByRole("button", { name: "전체 선택" }));
+    fireEvent.click(screen.getByRole("button", { name: "1개 변환하기" }));
+
+    await waitFor(() => expect(useMediaStore.getState().items[0].status).toBe("completed"));
+    expect(vi.mocked(processImageInBrowser).mock.calls[0][2]).toMatchObject({ width: 640, height: 480 });
+    expect(useMediaStore.getState().items[0].metadata).toMatchObject({ width: 640, height: 480 });
+  });
+});
+
 function createItem({
   id,
   name,

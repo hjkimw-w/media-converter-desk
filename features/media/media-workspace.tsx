@@ -38,7 +38,7 @@ import { getDownloadDeliveryMode } from "@/lib/media/download-selection";
 import { createOutputFilename } from "@/lib/media/filenames";
 import { getMediaFolderKey, getMediaFolderLabel } from "@/lib/media/folders";
 import { formatBytes } from "@/lib/media/format";
-import { extractImageMetadata, extractVideoMetadata } from "@/lib/media/metadata";
+import { extractMediaMetadata } from "@/lib/media/metadata";
 import {
   DEFAULT_LEFT_PANEL_WIDTH,
   MAX_LEFT_PANEL_WIDTH,
@@ -94,7 +94,7 @@ export function MediaWorkspace() {
   const videoOptions = useMediaStore((state) => state.videoOptions);
   const filenameTemplate = useMediaStore((state) => state.filenameTemplate);
   const archiveName = useMediaStore((state) => state.archiveName);
-  const addItem = useMediaStore((state) => state.addItem);
+  const addItems = useMediaStore((state) => state.addItems);
   const clearItems = useMediaStore((state) => state.clearItems);
   const removeItem = useMediaStore((state) => state.removeItem);
   const updateItemName = useMediaStore((state) => state.updateItemName);
@@ -106,6 +106,7 @@ export function MediaWorkspace() {
   const updateProgress = useMediaStore((state) => state.updateProgress);
   const setResult = useMediaStore((state) => state.setResult);
   const setError = useMediaStore((state) => state.setError);
+  const setMetadata = useMediaStore((state) => state.setMetadata);
   const updateImageOptions = useMediaStore((state) => state.updateImageOptions);
   const updateVideoOptions = useMediaStore((state) => state.updateVideoOptions);
   const updateFilenameTemplate = useMediaStore((state) => state.updateFilenameTemplate);
@@ -177,78 +178,41 @@ export function MediaWorkspace() {
   }, [items]);
 
   const handleFilesSelected = useCallback(
-    async (files: File[]) => {
-      const uploads = files.map((file) => ({ id: createMediaId(), file, validation: validateMediaFile(file) }));
+    (files: File[]) => {
+      const addedItems = files.map(toUploadedMedia);
 
-      // 파일을 다 읽은 뒤에 알리면 이미 보고 있던 목록이 뒤늦게 아래로 밀립니다.
-      setUploadErrors(
-        uploads.flatMap(({ id, file, validation }) =>
-          validation.ok ? [] : [{ id, fileName: file.name, error: validation.error }],
-        ),
-      );
-
-      for (const { id, file, validation } of uploads) {
-        if (!validation.ok) {
-          addItem({
-            id,
-            file,
-            type: getFallbackMediaType(file),
-            name: file.name,
-            size: file.size,
-            mimeType: file.type || "unknown",
-            objectUrl: "",
-            status: "failed",
-            progress: 0,
-            warnings: [],
-            error: validation.error,
-          });
-          continue;
-        }
-
-        const objectUrl = URL.createObjectURL(file);
-
-        try {
-          const metadata =
-            validation.mediaType === "image"
-              ? await extractImageMetadata(file, objectUrl)
-              : await extractVideoMetadata(file, objectUrl);
-
-          addItem({
-            id,
-            file,
-            type: validation.mediaType,
-            name: file.name,
-            size: file.size,
-            mimeType: file.type,
-            objectUrl,
-            metadata,
-            status: "idle",
-            progress: 0,
-            warnings: validation.warnings,
-          });
-        } catch (error) {
-          addItem({
-            id,
-            file,
-            type: validation.mediaType,
-            name: file.name,
-            size: file.size,
-            mimeType: file.type,
-            objectUrl,
-            status: "failed",
-            progress: 0,
-            warnings: validation.warnings,
-            error: {
-              code: "metadata_failed",
-              message: "파일 메타데이터를 읽지 못했습니다.",
-              detail: error instanceof Error ? error.message : undefined,
-            },
-          });
-        }
-      }
+      setUploadErrors(addedItems.flatMap(({ error, id, name }) => (error ? [{ id, fileName: name, error }] : [])));
+      addItems(addedItems);
     },
-    [addItem],
+    [addItems],
   );
+
+  const readMetadata = useCallback(
+    async (item: UploadedMedia) => {
+      const metadata = await extractMediaMetadata(item);
+
+      setMetadata(item.id, metadata);
+      return metadata;
+    },
+    [setMetadata],
+  );
+
+  // 정보를 읽는 동안 목록이 밀리지 않도록 파일부터 모두 보여주고, 정보는 여기서 하나씩 이어 읽습니다.
+  const unreadItem = items.find((item) => item.status === "idle" && !item.metadata);
+
+  useEffect(() => {
+    if (!unreadItem) {
+      return;
+    }
+
+    readMetadata(unreadItem).catch((error: unknown) =>
+      setError(unreadItem.id, {
+        code: "metadata_failed",
+        message: "파일 메타데이터를 읽지 못했습니다.",
+        detail: error instanceof Error ? error.message : undefined,
+      }),
+    );
+  }, [readMetadata, setError, unreadItem]);
 
   const openPreview = useCallback(
     (id: string) => {
@@ -270,15 +234,12 @@ export function MediaWorkspace() {
     async (item: UploadedMedia, outputIndex?: number): Promise<ProcessResult | undefined> => {
       updateStatus(item.id, "pending", 2);
       try {
+        // 추가하자마자 변환을 누르면 아직 정보를 읽기 전일 수 있습니다.
+        const metadata = item.metadata ?? (await readMetadata(item));
+
         if (item.type === "image") {
-          const metadata = item.metadata as ImageMetadata | undefined;
-
-          if (!metadata) {
-            throw new Error("Image metadata is missing.");
-          }
-
           updateStatus(item.id, "processing", 8);
-          const result = await processImageInBrowser(item.file, imageOptions, metadata, (progress) =>
+          const result = await processImageInBrowser(item.file, imageOptions, metadata as ImageMetadata, (progress) =>
             updateProgress(item.id, progress),
           );
           const namedResult = applyOutputFilename(result, item, outputIndex, filenameTemplate);
@@ -286,15 +247,10 @@ export function MediaWorkspace() {
           return namedResult;
         }
 
-        const metadata = item.metadata as VideoMetadata | undefined;
-
-        if (!metadata) {
-          throw new Error("Video metadata is missing.");
-        }
-
+        const videoMetadata = metadata as VideoMetadata;
         const decision = getBrowserVideoDecision({
           fileSize: item.size,
-          duration: metadata.duration,
+          duration: videoMetadata.duration,
           isMobile: isLikelyMobile(),
         });
 
@@ -308,7 +264,7 @@ export function MediaWorkspace() {
         }
 
         updateStatus(item.id, "processing", 6);
-        const result = await processVideoInBrowser(item.file, videoOptions, metadata, (progress) =>
+        const result = await processVideoInBrowser(item.file, videoOptions, videoMetadata, (progress) =>
           updateProgress(item.id, progress),
         );
         const namedResult = applyOutputFilename(result, item, outputIndex, filenameTemplate);
@@ -323,7 +279,7 @@ export function MediaWorkspace() {
         return undefined;
       }
     },
-    [filenameTemplate, imageOptions, setError, setResult, updateProgress, updateStatus, videoOptions],
+    [filenameTemplate, imageOptions, readMetadata, setError, setResult, updateProgress, updateStatus, videoOptions],
   );
 
   const downloadSingleItem = useCallback(
@@ -887,6 +843,31 @@ function getResultFormat(result: ProcessResult) {
   }
 
   return result.mimeType.split("/").pop()?.toLowerCase() || "converted";
+}
+
+/** 고른 파일을 목록에 넣을 항목으로 바꿉니다. 지원하지 않는 파일도 이유를 알 수 있게 실패 상태로 넣습니다. */
+function toUploadedMedia(file: File): UploadedMedia {
+  const validation = validateMediaFile(file);
+  const base = { id: createMediaId(), file, name: file.name, size: file.size, progress: 0 };
+
+  return validation.ok
+    ? {
+        ...base,
+        type: validation.mediaType,
+        mimeType: file.type,
+        objectUrl: URL.createObjectURL(file),
+        status: "idle",
+        warnings: validation.warnings,
+      }
+    : {
+        ...base,
+        type: getFallbackMediaType(file),
+        mimeType: file.type || "unknown",
+        objectUrl: "",
+        status: "failed",
+        warnings: [],
+        error: validation.error,
+      };
 }
 
 function createMediaId() {
