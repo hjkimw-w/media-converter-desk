@@ -27,7 +27,7 @@ export type EncodeImageInput = {
 /**
  * 리사이즈까지 끝난 픽셀을 지정 포맷으로 인코딩합니다.
  *
- * - jpg/webp: OffscreenCanvas 인코더 (quality 반영됨)
+ * - jpg/webp: OffscreenCanvas 인코더 (quality 반영됨). webp를 저장하지 못하는 Safari에서는 wasm libwebp
  * - png: OffscreenCanvas 인코더 + oxipng 무손실 재압축 (브라우저 PNG 인코더는 압축이 약함)
  * - avif: wasm libavif (브라우저 캔버스가 지원하지 않는 포맷)
  *
@@ -42,7 +42,19 @@ export async function encodeImage({ imageData, format, quality }: EncodeImageInp
     return new Blob([await encode(imageData, { quality })], { type: MIME_BY_IMAGE_FORMAT.avif });
   }
 
-  const blob = await imageDataToBlob(imageData, MIME_BY_IMAGE_FORMAT[format], format === "png" ? undefined : quality / 100);
+  const type = MIME_BY_IMAGE_FORMAT[format];
+  const blob = await imageDataToBlob(imageData, type, format === "png" ? undefined : quality / 100);
+
+  // 브라우저가 요청한 포맷을 지원하지 않으면 조용히 PNG를 돌려주므로 직접 확인합니다.
+  if (blob.type !== type) {
+    if (format !== "webp") {
+      throw new Error(`This browser cannot encode ${type}.`);
+    }
+
+    const { encode } = await import("@jsquash/webp");
+
+    return new Blob([await encode(imageData, { quality })], { type });
+  }
 
   return format === "png" ? optimisePng(blob) : blob;
 }
@@ -72,12 +84,5 @@ async function imageDataToBlob(imageData: ImageData, type: string, quality?: num
 
   context.putImageData(imageData, 0, 0);
 
-  const blob = await canvas.convertToBlob({ type, quality });
-
-  // 브라우저가 요청한 포맷을 지원하지 않으면 조용히 PNG를 돌려주므로 직접 확인합니다.
-  if (blob.type !== type) {
-    throw new Error(`This browser cannot encode ${type}.`);
-  }
-
-  return blob;
+  return canvas.convertToBlob({ type, quality });
 }

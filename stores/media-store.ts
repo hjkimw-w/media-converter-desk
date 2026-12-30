@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_IMAGE_OPTIONS, DEFAULT_VIDEO_OPTIONS } from "@/constants/media";
+import { DEFAULT_IMAGE_OPTIONS, DEFAULT_QUALITY_BY_FORMAT, DEFAULT_VIDEO_OPTIONS } from "@/constants/media";
 import { createOutputFilename, DEFAULT_FILENAME_TEMPLATE } from "@/lib/media/filenames";
 import { getMediaFolderKey, LOOSE_MEDIA_GROUP_KEY, renameMediaFolder } from "@/lib/media/folders";
 import { reorderGroupsByKey, reorderItemsById, type ReorderPlacement } from "@/lib/media/reorder";
@@ -187,12 +187,14 @@ export const useMediaStore = create<MediaStore>((set) => ({
       items: state.items.map((item) => (item.id === id ? { ...item, error, status: "failed", progress: 0 } : item)),
     })),
   updateImageOptions: (options) =>
-    set((state) => ({
-      imageOptions: {
-        ...state.imageOptions,
-        ...options,
-      },
-    })),
+    set(({ imageOptions }) => {
+      // shortcut: 직접 고른 값이 우연히 추천값과 같으면 구분하지 못합니다. 문제가 되면 고친 여부를 따로 저장합니다.
+      const isDefaultQuality = imageOptions.quality === DEFAULT_QUALITY_BY_FORMAT[imageOptions.outputFormat];
+      const quality =
+        options.outputFormat && isDefaultQuality ? DEFAULT_QUALITY_BY_FORMAT[options.outputFormat] : imageOptions.quality;
+
+      return { imageOptions: { ...imageOptions, quality, ...options } };
+    }),
   updateVideoOptions: (options) =>
     set((state) => ({
       videoOptions: {

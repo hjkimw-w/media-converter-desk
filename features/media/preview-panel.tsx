@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type UIEvent } from "react";
-import type { ApiError, MediaWarning, UploadedMedia } from "@/types/media";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type UIEvent } from "react";
+import { IMAGE_OUTPUT_FORMATS } from "@/constants/media";
+import type { ApiError, ImageProcessOptions, MediaWarning, UploadedMedia } from "@/types/media";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CompareGraphic } from "@/components/ui/graphics";
@@ -30,9 +31,12 @@ import {
   wheelZoom,
 } from "@/lib/media/preview-zoom";
 import { MOBILE_QUERY } from "@/hooks/use-media-query";
-import type { SettingsSummary } from "@/lib/media/settings-summary";
+import { usesImageQuality, type SettingsSummary } from "@/lib/media/settings-summary";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Select } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { QualityGuideButton } from "./quality-guide-banner";
 import { ZoomHint } from "./zoom-hint";
 
 type PreviewPanelProps = {
@@ -41,6 +45,9 @@ type PreviewPanelProps = {
   action?: React.ReactNode;
   /** 이 파일을 변환할 때 쓰는 형식과 품질. */
   settings?: SettingsSummary;
+  /** 이미지 변환 설정. `onImageOptionsChange`와 함께 주면 형식과 품질을 여기서 바로 바꿀 수 있습니다. */
+  imageOptions?: ImageProcessOptions;
+  onImageOptionsChange?: (options: Partial<ImageProcessOptions>) => void;
   /** 변환이 끝난 파일의 결과를 내려받을 때. 없으면 버튼을 두지 않습니다. */
   onDownload?: (id: string) => void;
 };
@@ -51,7 +58,7 @@ const ZOOM_CENTER = { x: 0.5, y: 0.5 };
 /** Firefox는 마우스 휠을 px이 아닌 줄 수로 알립니다. */
 const WHEEL_LINE_PX = 25;
 
-export function PreviewPanel({ item, action, settings, onDownload }: PreviewPanelProps) {
+export function PreviewPanel({ item, action, settings, imageOptions, onDownload, onImageOptionsChange }: PreviewPanelProps) {
   /**
    * `anchor`는 배율이 바뀌어도 제자리에 있어야 할 지점입니다. 프레임의 왼쪽 위가 0, 오른쪽 아래가 1입니다.
    * `scroll`은 배율을 바꾸기 직전의 위치입니다. 축소한 뒤에 읽으면 브라우저가 줄어든 내용에 맞춰 이미 잘라 놓습니다.
@@ -209,7 +216,7 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
         줄을 나눌지는 값 길이가 아닌 정해 둔 폭으로 정해, 설정이나 파일을 바꿔도 미리보기가 움직이지 않게 합니다.
         넓으면 모두 한 줄, 중간이면 설정과 확대 조절을 제목 아래에, 좁으면 그 둘도 나눕니다.
       */}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 px-4 pt-4 sm:px-5 md:@min-[680px]:flex-nowrap">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 px-4 pt-4 sm:px-5 md:@min-[680px]:flex-nowrap md:@min-[680px]:items-start">
         <div className="flex min-w-0 flex-[1_1_100%] items-start gap-2 md:@min-[680px]:flex-1">
           <div className="min-w-0 flex-1">
             {/* 전체 이름은 아래 표에 있으므로 한 줄로 고정해, 파일을 바꿔도 미리보기 위치가 그대로이게 합니다. */}
@@ -228,7 +235,7 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
           {item.result && onDownload ? (
             <Button
               aria-label="결과 다운로드"
-              className="px-2 max-md:-mt-2 md:self-center"
+              className="px-2 max-md:-mt-2 md:self-center md:@min-[680px]:self-start"
               size="sm"
               title="결과 다운로드"
               variant="soft"
@@ -241,8 +248,10 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
           ) : null}
           {action}
         </div>
-        <div className="contents gap-2 @min-[460px]:flex @min-[460px]:w-full md:@min-[680px]:w-auto md:@min-[680px]:[&>*]:flex-none">
-          {settings ? <SettingsSummaryList settings={settings} /> : null}
+        <div className="grid w-full gap-x-2 gap-y-1.5 @min-[460px]:grid-cols-[auto_minmax(0,1fr)] md:@min-[680px]:w-auto">
+          {settings ? (
+            <SettingsSummaryList imageOptions={imageOptions} settings={settings} onImageOptionsChange={onImageOptionsChange} />
+          ) : null}
           <PreviewZoomControls
             zoom={Math.round(zoom)}
             onFit={fitPreview}
@@ -263,7 +272,7 @@ export function PreviewPanel({ item, action, settings, onDownload }: PreviewPane
           <div
             ref={panesRef}
             data-testid="preview-panes"
-            className="grid shrink-0 gap-4 md:min-h-[300px] md:grow md:basis-0 md:auto-rows-fr md:landscape:min-h-[180px] md:landscape:grid-cols-2 xl:min-h-[180px] xl:grid-cols-2"
+            className="grid shrink-0 gap-4 md:min-h-[300px] md:grow md:basis-0 md:auto-rows-fr md:landscape:min-h-[156px] md:landscape:grid-cols-2 xl:min-h-[156px] xl:grid-cols-2"
           >
             <PreviewPane testId="original" title="원본">
               <MediaPreview item={item} src={item.objectUrl} zoom={zoom} onFrameRef={setOriginalFrame} onPanChange={syncPreviewPan} />
@@ -382,22 +391,115 @@ function ConversionWarnings({ warnings = [] }: { warnings?: MediaWarning[] }) {
   );
 }
 
-/** 지금 변환 설정을 확대 조절 옆에 짧게 보여줍니다. 전체 항목은 변환 설정 창에 있습니다. */
-function SettingsSummaryList({ settings }: { settings: SettingsSummary }) {
+/** 고칠 수 있는 값임을 알아보도록 회색 칸 안에서 흰 상자로 띄웁니다. */
+const QUICK_SETTING_CLASS =
+  "h-9 rounded-xs bg-card font-bold text-link ring-1 ring-inset ring-border transition-shadow hover:ring-input focus-visible:ring-2 focus-visible:ring-ring xl:h-7 xl:text-sm";
+/** 숫자·무손실·자동의 폭이 같아야 형식을 바꿔도 옆의 확대 조절이 움직이지 않습니다. */
+const QUALITY_WIDTH_CLASS = "w-12 xl:w-11";
+
+/**
+ * 지금 형식과 품질을 확대 조절 옆에 보여주고, 이미지면 바로 바꾸게 합니다. 전체 항목은 변환 설정 창에 있습니다.
+ * 아래 설명은 형식을 바꿔도 이미지가 밀리지 않도록 가장 긴 글이 들어갈 높이를 늘 차지합니다.
+ */
+function SettingsSummaryList({
+  settings,
+  imageOptions,
+  onImageOptionsChange,
+}: {
+  settings: SettingsSummary;
+  imageOptions?: ImageProcessOptions;
+  onImageOptionsChange?: (options: Partial<ImageProcessOptions>) => void;
+}) {
+  const noteId = useId();
+  const canEdit = imageOptions !== undefined && onImageOptionsChange !== undefined;
+
   return (
-    <div className="flex h-11 flex-[1_0_160px] items-center gap-2 whitespace-nowrap rounded-sm bg-secondary/60 px-3 text-sm xl:h-9">
-      <GearIcon className="size-4 shrink-0 text-muted-foreground" />
-      <dl aria-label="변환 설정" className="flex flex-1 items-center justify-around gap-3" data-testid="settings-summary">
-        <div className="flex items-center gap-1.5">
-          <dt className="text-muted-foreground">형식</dt>
-          <dd className="font-bold text-link">{settings.format}</dd>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <dt className="text-muted-foreground">품질</dt>
-          <dd className="font-bold text-link">{settings.quality}</dd>
-        </div>
-      </dl>
-    </div>
+    <>
+      <div
+        className={cn(
+          "flex h-11 items-center gap-2 whitespace-nowrap rounded-sm bg-secondary/60 pl-3 text-sm xl:h-9",
+          canEdit ? "pr-1" : "pr-3",
+        )}
+        title={canEdit ? "추가한 이미지 전체에 적용됩니다" : undefined}
+      >
+        <GearIcon className="size-4 shrink-0 text-muted-foreground" />
+        <dl aria-label="변환 설정" className="flex flex-1 items-center justify-between gap-3" data-testid="settings-summary">
+          <div className="flex items-center gap-1.5">
+            <dt className="text-muted-foreground @min-[460px]:@max-[519px]:sr-only">형식</dt>
+            <dd className="font-bold text-link [&_svg]:right-2 [&_svg]:size-4">
+              {canEdit ? (
+                <Select
+                  aria-label="변환 형식"
+                  className={cn(QUICK_SETTING_CLASS, "w-auto pl-2.5 pr-7")}
+                  options={IMAGE_OUTPUT_FORMATS.map((format) => ({ value: format, label: format.toUpperCase() }))}
+                  value={imageOptions.outputFormat}
+                  onChange={(event) =>
+                    onImageOptionsChange({ outputFormat: event.currentTarget.value as ImageProcessOptions["outputFormat"] })
+                  }
+                />
+              ) : (
+                settings.format
+              )}
+            </dd>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <dt className="text-muted-foreground">품질</dt>
+            <dd className={cn("font-bold text-link", canEdit && ["text-center", QUALITY_WIDTH_CLASS])}>
+              {canEdit && usesImageQuality(imageOptions) ? (
+                <QualityInput
+                  noteId={noteId}
+                  quality={imageOptions.quality}
+                  onChange={(quality) => onImageOptionsChange({ quality })}
+                />
+              ) : (
+                settings.quality
+              )}
+            </dd>
+          </div>
+        </dl>
+      </div>
+      {/* 한 줄일 때는 버튼이 위 칸에 붙어 보여 조금 내립니다. 여백으로 밀면 이미지 칸이 줄어 스크롤이 생깁니다. */}
+      <div className="flex min-h-9 items-center justify-between gap-2 pl-3 @min-[460px]:col-span-2 @min-[460px]:row-start-2 @min-[460px]:min-h-[18px] @min-[460px]:translate-y-1">
+        <p className="text-[13px] leading-[18px] text-muted-foreground" id={noteId}>
+          {settings.note}
+        </p>
+        {canEdit ? <QualityGuideButton /> : null}
+      </div>
+    </>
+  );
+}
+
+const MIN_QUALITY = 1;
+const MAX_QUALITY = 100;
+
+function QualityInput({ noteId, quality, onChange }: { noteId: string; quality: number; onChange: (quality: number) => void }) {
+  // 지웠다 다시 치는 동안에는 입력한 글자를 그대로 두고, 벗어나면 실제 설정값으로 돌아갑니다.
+  const [draft, setDraft] = useState<string | undefined>();
+
+  return (
+    <Input
+      aria-describedby={noteId}
+      aria-label="변환 품질"
+      className={cn(
+        QUICK_SETTING_CLASS,
+        "px-0 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none",
+      )}
+      inputMode="numeric"
+      max={MAX_QUALITY}
+      min={MIN_QUALITY}
+      type="number"
+      value={draft ?? quality}
+      onBlur={() => setDraft(undefined)}
+      onChange={(event) => {
+        const { value } = event.currentTarget;
+
+        setDraft(value);
+
+        if (value) {
+          onChange(Math.min(MAX_QUALITY, Math.max(MIN_QUALITY, Math.round(Number(value)))));
+        }
+      }}
+    />
   );
 }
 

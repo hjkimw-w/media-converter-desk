@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MIME_BY_IMAGE_FORMAT, encodeImage, isLossyFormat } from "./encoders";
 import type { ImageOutputFormat } from "@/types/media";
 
+const encodeWebp = vi.hoisted(() => vi.fn(async () => new ArrayBuffer(3)));
+
+vi.mock("@jsquash/webp", () => ({ encode: encodeWebp }));
+
 describe("isLossyFormat", () => {
   it("품질 축을 가진 포맷이면 true를 반환해야 한다", () => {
     expect(isLossyFormat("jpg")).toBe(true);
@@ -27,6 +31,7 @@ describe("MIME_BY_IMAGE_FORMAT", () => {
 describe("encodeImage", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    encodeWebp.mockClear();
   });
 
   const imageData = { width: 2, height: 2, data: new Uint8ClampedArray(16) } as ImageData;
@@ -73,12 +78,31 @@ describe("encodeImage", () => {
     expect(blob.type).toBe("image/png");
   });
 
-  it("브라우저가 요청한 포맷을 지원하지 않으면 예외를 던져야 한다", async () => {
+  it("브라우저가 webp를 저장할 수 있으면 wasm 인코더를 쓰지 않아야 한다", async () => {
+    stubOffscreenCanvas();
+
+    const blob = await encodeImage({ imageData, format: "webp", quality: 75 });
+
+    expect(blob.type).toBe("image/webp");
+    expect(encodeWebp).not.toHaveBeenCalled();
+  });
+
+  it("Safari처럼 webp를 저장하지 못하는 브라우저면 wasm 인코더로 변환해야 한다", async () => {
     // 미지원 포맷일 때 브라우저는 조용히 PNG를 돌려줍니다.
     stubOffscreenCanvas({ blobType: "image/png" });
 
-    await expect(encodeImage({ imageData, format: "webp", quality: 75 })).rejects.toThrow(
-      "This browser cannot encode image/webp.",
+    const blob = await encodeImage({ imageData, format: "webp", quality: 75 });
+
+    expect(encodeWebp).toHaveBeenCalledWith(imageData, { quality: 75 });
+    expect(blob.type).toBe("image/webp");
+    expect(blob.size).toBe(3);
+  });
+
+  it("브라우저가 요청한 포맷을 지원하지 않으면 예외를 던져야 한다", async () => {
+    stubOffscreenCanvas({ blobType: "image/png" });
+
+    await expect(encodeImage({ imageData, format: "jpg", quality: 75 })).rejects.toThrow(
+      "This browser cannot encode image/jpeg.",
     );
   });
 

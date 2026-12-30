@@ -44,7 +44,11 @@ export function useModal({ isOpen, containerRef, initialFocusRef, onClose }: Use
       }
 
       if (event.key === "Escape") {
-        onCloseRef.current();
+        // 창 안에서 연 팝오버는 브라우저가 같은 Escape로 닫습니다. 창까지 한 번에 닫히지 않게 합니다.
+        if (!container.querySelector(":popover-open")) {
+          onCloseRef.current();
+        }
+
         return;
       }
 

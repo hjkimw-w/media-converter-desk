@@ -33,6 +33,22 @@ describe("useModal", () => {
     expect(screen.getByRole("button", { name: "바깥" })).toHaveFocus();
   });
 
+  it("창 안에 팝오버가 열려 있을 때 Escape를 누르면 창은 닫지 않아야 한다", () => {
+    const onClose = vi.fn();
+    render(<Modal isOpen onClose={onClose} />);
+    const first = screen.getByRole("button", { name: "창 처음" });
+    // jsdom은 팝오버를 열 수 없어 열려 있는 상태만 흉내 냅니다.
+    const query = vi.spyOn(first.parentElement!, "querySelector").mockReturnValue(first);
+
+    fireEvent.keyDown(first, { key: "Escape" });
+    expect(query).toHaveBeenCalledWith(":popover-open");
+    expect(onClose).not.toHaveBeenCalled();
+
+    query.mockRestore();
+    fireEvent.keyDown(first, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("Tab이 창 밖으로 나가지 않고 처음과 끝을 돌아야 한다", () => {
     render(<Modal isOpen onClose={vi.fn()} />);
     const first = screen.getByRole("button", { name: "창 처음" });

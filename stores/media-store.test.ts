@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_IMAGE_OPTIONS } from "@/constants/media";
 import { useMediaStore } from "./media-store";
-import type { UploadedMedia } from "@/types/media";
+import type { ImageProcessOptions, UploadedMedia } from "@/types/media";
 
 describe("useMediaStore", () => {
   beforeEach(() => {
@@ -80,5 +81,41 @@ describe("useMediaStore", () => {
 
     expect(renamedItem.name).toBe("client-delivery.png");
     expect(renamedItem.result?.outputName).toBe("client-delivery.webp");
+  });
+});
+
+describe("updateImageOptions", () => {
+  beforeEach(() => {
+    useMediaStore.setState({ imageOptions: DEFAULT_IMAGE_OPTIONS });
+  });
+
+  const update = (options: Partial<ImageProcessOptions>) => {
+    useMediaStore.getState().updateImageOptions(options);
+
+    return useMediaStore.getState().imageOptions.quality;
+  };
+
+  it("품질을 고치지 않았을 때 형식을 바꾸면 그 형식의 추천 품질로 바뀌어야 한다", () => {
+    expect(update({ outputFormat: "avif" })).toBe(60);
+    expect(update({ outputFormat: "jpg" })).toBe(80);
+  });
+
+  it("품질을 쓰지 않는 PNG를 거쳐도 다음 형식의 추천 품질을 찾아야 한다", () => {
+    update({ outputFormat: "avif" });
+    update({ outputFormat: "png" });
+
+    expect(update({ outputFormat: "webp" })).toBe(80);
+  });
+
+  it("직접 고친 품질은 형식을 바꿔도 그대로여야 한다", () => {
+    update({ quality: 72 });
+
+    expect(update({ outputFormat: "avif" })).toBe(72);
+    expect(update({ outputFormat: "png" })).toBe(72);
+    expect(update({ outputFormat: "jpg" })).toBe(72);
+  });
+
+  it("같은 형식에서 다른 설정만 바꾸면 품질을 건드리지 않아야 한다", () => {
+    expect(update({ backgroundColor: "#000000" })).toBe(80);
   });
 });
