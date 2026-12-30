@@ -812,15 +812,21 @@ describe("MediaWorkspace - 모바일 미리보기", () => {
     expect(screen.queryByRole("button", { name: /미리보기 열기/ })).not.toBeInTheDocument();
   });
 
-  it("설정을 바꾸면 미리보기 옆의 요약도 바뀌어야 한다", () => {
+  it("형식을 바꾸면 변환 설정 창과 미리보기의 값이 함께 바뀌어야 한다", () => {
     mockViewport(false);
     render(<MediaWorkspace />);
-    expect(screen.getByTestId("settings-summary")).toHaveTextContent("WEBP");
+    expect(screen.getByLabelText("변환 형식")).toHaveValue("webp");
 
     fireEvent.change(screen.getByLabelText("이미지 형식"), { target: { value: "png" } });
 
-    expect(screen.getByTestId("settings-summary")).toHaveTextContent("PNG");
+    expect(screen.getByLabelText("변환 형식")).toHaveValue("png");
     expect(screen.getByTestId("settings-summary")).toHaveTextContent("무손실");
+
+    fireEvent.change(screen.getByLabelText("변환 형식"), { target: { value: "avif" } });
+
+    expect(screen.getByLabelText("이미지 형식")).toHaveValue("avif");
+    expect(screen.getByLabelText("변환 품질")).toHaveValue(60);
+    expect(screen.getByText(/^AVIF 기본 품질 60\./)).toBeInTheDocument();
   });
 
   it("태블릿과 데스크톱에서는 시트 없이 옆 칸에서 바로 보여야 한다", () => {

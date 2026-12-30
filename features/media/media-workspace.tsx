@@ -691,6 +691,7 @@ export function MediaWorkspace() {
                 <CloseIcon />
               </Button>
             }
+            imageOptions={selectedItem?.type === "image" ? imageOptions : undefined}
             item={selectedItem}
             settings={
               selectedItem?.type === "video" ? getVideoSettingsSummary(videoOptions) : getImageSettingsSummary(imageOptions)
@@ -698,6 +699,7 @@ export function MediaWorkspace() {
             onDownload={(id) => {
               void downloadSingleItem(id);
             }}
+            onImageOptionsChange={updateImageOptions}
           />
           {selectedItem ? <ZoomMarginHint /> : null}
           {/* 구석에 고정하면 다운로드 버튼을 가리므로 실행 바 위에 앉히고, 바깥 여백이 생기는 너비부터 화면 구석에 둡니다.

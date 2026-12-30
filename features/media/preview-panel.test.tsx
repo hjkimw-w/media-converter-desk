@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_IMAGE_OPTIONS } from "@/constants/media";
+import { getImageSettingsSummary } from "@/lib/media/settings-summary";
 import { PreviewPanel } from "./preview-panel";
-import type { UploadedMedia } from "@/types/media";
+import type { ImageProcessOptions, UploadedMedia } from "@/types/media";
 
 describe("PreviewPanel", () => {
   it("renders before and after metadata below the preview panes", () => {
@@ -448,12 +450,54 @@ describe("PreviewPanel", () => {
     expect(screen.getByTestId("empty-preview-panel")).toHaveTextContent("파일을 추가하면 원본과 결과를 나란히 비교합니다.");
   });
 
-  it("지금 변환 설정의 형식과 품질을 보여야 한다", () => {
-    render(<PreviewPanel item={createConvertedImage()} settings={{ format: "WEBP", quality: "80" }} />);
+  it("바꿀 수 없는 설정이면 형식과 품질을 글자로만 보여야 한다", () => {
+    render(<PreviewPanel item={createConvertedImage()} settings={{ format: "MP4", quality: "CRF 26", note: "기본 품질 설명" }} />);
     const summary = screen.getByTestId("settings-summary");
 
     expect(within(summary).getAllByRole("term").map((term) => term.textContent)).toEqual(["형식", "품질"]);
-    expect(within(summary).getAllByRole("definition").map((value) => value.textContent)).toEqual(["WEBP", "80"]);
+    expect(within(summary).getAllByRole("definition").map((value) => value.textContent)).toEqual(["MP4", "CRF 26"]);
+    expect(screen.getByText("기본 품질 설명")).toBeInTheDocument();
+  });
+
+  it("형식을 고르면 바로 변환 설정에 반영해야 한다", () => {
+    const { onChange } = renderWithImageOptions();
+
+    fireEvent.change(screen.getByLabelText("변환 형식"), { target: { value: "avif" } });
+
+    expect(onChange).toHaveBeenCalledWith({ outputFormat: "avif" });
+  });
+
+  it("품질을 입력하면 바로 반영하고 1~100을 벗어난 값은 안으로 맞춰야 한다", () => {
+    const { onChange } = renderWithImageOptions();
+    const input = screen.getByLabelText("변환 품질");
+
+    fireEvent.change(input, { target: { value: "65" } });
+    expect(onChange).toHaveBeenLastCalledWith({ quality: 65 });
+
+    fireEvent.change(input, { target: { value: "150" } });
+    expect(onChange).toHaveBeenLastCalledWith({ quality: 100 });
+
+    fireEvent.change(input, { target: { value: "0" } });
+    expect(onChange).toHaveBeenLastCalledWith({ quality: 1 });
+  });
+
+  it("품질을 지운 채 벗어나면 설정을 바꾸지 않고 원래 값을 되돌려야 한다", () => {
+    const { onChange } = renderWithImageOptions();
+    const input = screen.getByLabelText("변환 품질");
+
+    fireEvent.change(input, { target: { value: "" } });
+    expect(input).toHaveValue(null);
+
+    fireEvent.blur(input);
+    expect(input).toHaveValue(80);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("품질 값이 쓰이지 않는 설정이면 품질을 입력할 수 없어야 한다", () => {
+    renderWithImageOptions({ outputFormat: "png" });
+
+    expect(screen.queryByLabelText("변환 품질")).not.toBeInTheDocument();
+    expect(screen.getByTestId("settings-summary")).toHaveTextContent("무손실");
   });
 
   it("결과가 있을 때만 그 파일을 바로 내려받을 수 있어야 한다", () => {
@@ -527,6 +571,22 @@ function setScrollState(
     scrollTop: { configurable: true, value: values.scrollTop, writable: true },
     scrollWidth: { configurable: true, value: values.scrollWidth },
   });
+}
+
+function renderWithImageOptions(overrides: Partial<ImageProcessOptions> = {}) {
+  const imageOptions = { ...DEFAULT_IMAGE_OPTIONS, ...overrides };
+  const onChange = vi.fn();
+
+  render(
+    <PreviewPanel
+      imageOptions={imageOptions}
+      item={createConvertedImage()}
+      settings={getImageSettingsSummary(imageOptions)}
+      onImageOptionsChange={onChange}
+    />,
+  );
+
+  return { onChange };
 }
 
 function createConvertedImage() {
