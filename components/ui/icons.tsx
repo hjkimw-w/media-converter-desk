@@ -289,6 +289,15 @@ export const SelectAllIcon: IconComponent = (props) => (
   </Icon>
 );
 
+/** 겹친 상자에 X: 고른 것만이 아니라 목록을 통째로 비웁니다. */
+export const RemoveAllIcon: IconComponent = (props) => (
+  <Icon {...props}>
+    <rect height="13" rx="3.5" width="13" x="8" y="3" {...TINT} />
+    <rect height="13" rx="3.5" width="13" x="3" y="8" {...SOLID} />
+    <path className={CUT} d="m7.4 12.4 4.2 4.2m0-4.2-4.2 4.2" strokeWidth="2" />
+  </Icon>
+);
+
 /** 빈 상자는 '아직 선택 안 됨'으로, 빼기 표시는 '일부만 선택됨'으로 읽혀 X로 선택을 푼다는 뜻을 전합니다. */
 export const SelectNoneIcon: IconComponent = (props) => (
   <Icon {...props}>
