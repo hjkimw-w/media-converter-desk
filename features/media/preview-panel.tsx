@@ -36,6 +36,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { QualityGuideButton } from "./quality-guide-banner";
 import { ZoomHint } from "./zoom-hint";
 
 type PreviewPanelProps = {
@@ -457,12 +458,13 @@ function SettingsSummaryList({
           </div>
         </dl>
       </div>
-      <p
-        className="min-h-9 pl-3 text-[13px] leading-[18px] text-muted-foreground @min-[460px]:col-span-2 @min-[460px]:row-start-2 @min-[460px]:min-h-[18px]"
-        id={noteId}
-      >
-        {settings.note}
-      </p>
+      {/* 한 줄일 때는 버튼이 위 칸에 붙어 보여 조금 내립니다. 여백으로 밀면 이미지 칸이 줄어 스크롤이 생깁니다. */}
+      <div className="flex min-h-9 items-center justify-between gap-2 pl-3 @min-[460px]:col-span-2 @min-[460px]:row-start-2 @min-[460px]:min-h-[18px] @min-[460px]:translate-y-1">
+        <p className="text-[13px] leading-[18px] text-muted-foreground" id={noteId}>
+          {settings.note}
+        </p>
+        {canEdit ? <QualityGuideButton /> : null}
+      </div>
     </>
   );
 }

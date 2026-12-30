@@ -457,6 +457,7 @@ describe("PreviewPanel", () => {
     expect(within(summary).getAllByRole("term").map((term) => term.textContent)).toEqual(["형식", "품질"]);
     expect(within(summary).getAllByRole("definition").map((value) => value.textContent)).toEqual(["MP4", "CRF 26"]);
     expect(screen.getByText("기본 품질 설명")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "형식별 추천 품질 보기" })).not.toBeInTheDocument();
   });
 
   it("형식을 고르면 바로 변환 설정에 반영해야 한다", () => {
@@ -465,6 +466,7 @@ describe("PreviewPanel", () => {
     fireEvent.change(screen.getByLabelText("변환 형식"), { target: { value: "avif" } });
 
     expect(onChange).toHaveBeenCalledWith({ outputFormat: "avif" });
+    expect(screen.getByRole("button", { name: "형식별 추천 품질 보기" })).toBeInTheDocument();
   });
 
   it("품질을 입력하면 바로 반영하고 1~100을 벗어난 값은 안으로 맞춰야 한다", () => {

@@ -34,6 +34,7 @@ import { ArchiveNameField, ArchiveNamingPanel } from "@/features/media/archive-n
 import { BatchFileList, type BatchFileListHandle } from "@/features/media/batch-file-list";
 import { OutputNamingPanel } from "@/features/media/output-naming-panel";
 import { PreviewPanel } from "@/features/media/preview-panel";
+import { QualityGuideBanner } from "@/features/media/quality-guide-banner";
 import { ZoomMarginHint } from "@/features/media/zoom-hint";
 import { QuickPreview } from "@/features/media/quick-preview";
 import { OnboardingGuide } from "@/features/onboarding/onboarding-guide";
@@ -702,6 +703,7 @@ export function MediaWorkspace() {
             onImageOptionsChange={updateImageOptions}
           />
           {selectedItem ? <ZoomMarginHint /> : null}
+          {selectedItem?.type === "video" ? null : <QualityGuideBanner selectedFormat={imageOptions.outputFormat} />}
           {/* 구석에 고정하면 다운로드 버튼을 가리므로 실행 바 위에 앉히고, 바깥 여백이 생기는 너비부터 화면 구석에 둡니다.
               창이 낮으면 정보 표가 스크롤되면서 고양이 뒤로 지나가므로 숨깁니다. */}
           <button
