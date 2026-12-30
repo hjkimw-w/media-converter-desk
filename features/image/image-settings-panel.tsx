@@ -33,15 +33,15 @@ export function ImageSettingsPanel({ options, onChange }: ImageSettingsPanelProp
               { value: "jpg", label: "JPG - 호환성" },
               { value: "png", label: "PNG - 무손실" },
               { value: "webp", label: "WEBP - 범용 권장" },
-              { value: "avif", label: "AVIF - 사진에 최적" },
+              { value: "avif", label: "AVIF - 가장 작은 용량" },
             ]}
             onChange={(event) => onChange({ outputFormat: event.currentTarget.value as ImageProcessOptions["outputFormat"] })}
           />
         </Field>
         {options.outputFormat === "avif" ? (
           <p className="text-sm leading-5 text-muted-foreground">
-            사진은 WEBP보다 20~30% 작아지지만, UI 스크린샷처럼 평면적인 이미지는 오히려 커질 수 있습니다. 인코딩도 WEBP보다 3~5배
-            느립니다.
+            기본 품질에서 사진과 화면 캡처 모두 WEBP보다 작아지지만 변환이 4~5배 느립니다. 오래된 기기나 프로그램에서는 열리지
+            않을 수 있습니다.
           </p>
         ) : null}
         {isTargetSizeMode ? null : (
