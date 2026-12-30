@@ -177,8 +177,13 @@ export const FileIcon: IconComponent = (props) => (
 
 export const FilePlusIcon: IconComponent = (props) => (
   <Icon {...props}>
-    <path d={FILE_BODY} {...TINT} />
-    <path d="M12 10.7v7.6M8.2 14.5h7.6" />
+    {/* 옅은 면은 진한 버튼 위에서 배경에 묻히므로, 접힌 모서리까지 채워야 종이가 잘려 보이지 않습니다. */}
+    <path
+      d="M5 6a3 3 0 0 1 3-3h5.6a2 2 0 0 1 1.4.6l3.4 3.4a2 2 0 0 1 .6 1.4V18a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6Z"
+      {...TINT}
+    />
+    <path d="M13.2 3v3.8a2 2 0 0 0 2 2H19a2 2 0 0 0-.6-1.4L14.6 3.6A2 2 0 0 0 13.2 3Z" {...SOLID} />
+    <path d="M12 11v6.8M8.6 14.4h6.8" />
   </Icon>
 );
 
