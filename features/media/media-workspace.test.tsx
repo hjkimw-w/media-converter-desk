@@ -644,6 +644,17 @@ describe("MediaWorkspace - 미지원 파일 집계", () => {
   });
 });
 
+describe("MediaWorkspace - 작업자 링크", () => {
+  it("담아 둔 목록을 떠나지 않도록 작업자의 GitHub를 새 탭으로 열어야 한다", () => {
+    render(<MediaWorkspace />);
+    const link = screen.getByRole("link", { name: /^@hjkimw/ });
+
+    expect(link).toHaveAttribute("href", "https://github.com/hjkimw");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+});
+
 describe("MediaWorkspace - 선택 삭제", () => {
   beforeEach(() => {
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });

@@ -22,12 +22,13 @@ import {
   ArrowRightIcon,
   CloseIcon,
   ErrorCircleIcon,
+  GitHubIcon,
   HelpIcon,
   ImageIcon,
   SettingsIcon,
   VideoIcon,
 } from "@/components/ui/icons";
-import { PROJECT_NAME } from "@/constants/project";
+import { PROJECT_AUTHOR, PROJECT_AUTHOR_URL, PROJECT_NAME } from "@/constants/project";
 import { DownloadPanel } from "@/features/download/download-panel";
 import { ImageSettingsPanel } from "@/features/image/image-settings-panel";
 import { ArchiveNameField, ArchiveNamingPanel } from "@/features/media/archive-naming-panel";
@@ -86,6 +87,27 @@ type UploadErrorItem = {
   fileName: string;
   error: ApiError;
 };
+
+/** 담아 둔 목록을 떠나지 않도록 새 탭으로 엽니다. */
+const AUTHOR_LINK_PROPS = {
+  "aria-label": `@${PROJECT_AUTHOR} GitHub 프로필 새 탭에서 열기`,
+  href: PROJECT_AUTHOR_URL,
+  rel: "noopener noreferrer",
+  target: "_blank",
+};
+
+function AuthorLabel({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "flex items-center gap-1.5 text-[13px] font-semibold leading-5 text-muted-foreground transition-colors group-hover:text-ink",
+        className,
+      )}
+    >
+      <GitHubIcon className="size-4 shrink-0" />@{PROJECT_AUTHOR}
+    </span>
+  );
+}
 
 export function MediaWorkspace() {
   const [uploadErrors, setUploadErrors] = useState<UploadErrorItem[]>([]);
@@ -492,9 +514,17 @@ export function MediaWorkspace() {
     <main className="flex min-h-[100svh] flex-col md:h-[100dvh] md:min-h-[600px]">
       <header className="safe-x mx-auto flex h-16 w-full max-w-[1760px] shrink-0 items-center gap-3">
         <BrandMark className="size-9 shrink-0 max-sm:hidden" />
-        <div className="min-w-0 flex-1">
+        {/* 작업자는 부제가 보이는 너비에서는 제목 옆에, 그보다 좁으면 부제 자리에 둡니다. */}
+        <div className="min-w-0 flex-1 lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:gap-x-3">
           <h1 className="truncate text-base font-bold leading-6 text-ink max-[359px]:text-sm sm:text-lg sm:leading-7">{PROJECT_NAME}</h1>
-          <p className="truncate text-sm leading-5 text-muted-foreground max-lg:hidden">
+          <a
+            {...AUTHOR_LINK_PROPS}
+            // 보이는 크기는 한 줄에 맞추고, 누를 수 있는 영역만 44px로 넓힙니다.
+            className="group relative block w-fit rounded-xs after:absolute after:-inset-3 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <AuthorLabel />
+          </a>
+          <p className="truncate text-sm leading-5 text-muted-foreground max-lg:hidden lg:col-span-2">
             이미지 용량은 가볍게 줄이고, 포맷은 원하는 대로 바꾸세요.
           </p>
         </div>
