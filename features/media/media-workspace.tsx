@@ -496,7 +496,6 @@ export function MediaWorkspace() {
             className="max-sm:w-11 max-sm:px-0"
             size="sm"
             title="변환 설정 열기"
-            variant="soft"
             onClick={isInspectorOpen ? closeInspector : openInspector}
           >
             <SettingsIcon />

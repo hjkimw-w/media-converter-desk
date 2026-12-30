@@ -8,7 +8,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        /** 화면에서 지금 할 일 하나에만 씁니다. */
+        /** 지금 할 일 하나와, 늘 눈에 띄어야 하는 상단의 변환 설정에만 씁니다. */
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
         soft: "bg-link-soft text-link-deep hover:bg-link-soft/70",
         secondary: "bg-secondary text-ink hover:bg-border",
